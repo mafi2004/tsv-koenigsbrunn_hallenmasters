@@ -10,7 +10,7 @@
 
   <!-- Favicons / App-Icons -->
   <link rel="icon" type="image/png" href="/assets/Fussballwappen_logo.png">
-  <link rel="icon" href="/assets/favicon.ico">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
   <link rel="apple-touch-icon" href="/assets/Fussballwappen_logo.png">
 
   <!-- Gemeinsamer Style wie 3vs3, aber eigene minis5_styles.css -->
@@ -164,8 +164,7 @@
       <header>
         <!-- Header mit Bild (Regel-Teaser) -->
         <div id="rulesHeader"
-             class="rulesTileHeader"
-             aria-controls="rulesBody">
+             class="rulesTileHeader">
           <h2>Regelübersicht</h2>
           <img id="rulesHeaderImg"
                class="rulesHeaderImg"
@@ -247,13 +246,10 @@
   </div>
   
   <!-- ==========================================================================
-       SCRIPTS – Socket.IO, QR-Logik, Viewer-Logik
+       SCRIPTS – Socket.IO und Viewer-Logik
   ========================================================================== -->
   <!-- Socket.IO Client für Live-Updates (Matches, ViewerCount, etc.) -->
   <script src="/socket.io/socket.io.js"></script>
-
-  <!-- QR-Logik (falls noch genutzt; z.B. für QR-Links) -->
-  <script src="/qr_script.js"></script>
 
   <!-- Hauptlogik des 5v5-Viewers (Tiles, Tabelle, Teams, Hallenlayout, Sockets) -->
   <script src="minis5_viewer.js"></script>
@@ -264,7 +260,7 @@
   <footer class="viewerFooter">
     <div class="footerInner">
       © 2026 – Kontakt: Markus Finke,
-      <a href="mailto:deine@mail.de">finke.markus@gmx.de</a>
+      <a href="mailto:finke.markus@gmx.de">finke.markus@gmx.de</a>
     </div>
   </footer>
 

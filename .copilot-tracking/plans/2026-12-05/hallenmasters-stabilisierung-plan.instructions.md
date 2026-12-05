@@ -196,21 +196,22 @@ Setzt Phase 3 voraus, weil die Tests die Anmeldung nutzen.
 
 <!-- parallelizable: true -->
 
-* [ ] Step 5.1: Versionierte Laufzeitdaten entfernen (F-12a)
+* [x] Step 5.1: Versionierte Laufzeitdaten entfernen (F-12a)
   * `git rm -r --cached logs/snapshots tournament.db`; die Dateien bleiben lokal erhalten
   * Folge: Ein frisches Deployment startet mit leerer Datenbank; die Tabellen legt `db.js` beim Start an
-* [ ] Step 5.2: Toter Code und kleine Defekte (F-12b)
+* [x] Step 5.2: Toter Code und kleine Defekte (F-12b)
   * `routes/minis5/index.js` und `routes/minis5/schedule.js` entfernen, Einbindung in `server.js` anpassen
   * `public/qr_script.js` aus `public/5v5/viewer.html` nehmen und löschen
   * `public/festival/viewer.js`: QR-Code über die eigene Route `/api/qr` statt über den externen Dienst
   * Favicon-Verweise auf `favicon.svg`, Platzhalter-Adresse in den Fußzeilen korrigieren
   * `public/config.html`: Karten für die Festival-Resets ergänzen und von den Admin-Seiten verlinken
   * `azure-functions-webpubsub-js/` nach PD-03
-* [ ] Step 5.3: README aktualisieren (F-13)
+* [x] Step 5.3: README aktualisieren (F-13)
   * Module einschließlich Festival, tatsächliche Struktur, Schnittstellen, Ereignisse, Umgebungsvariablen
   * Abschnitt "Lokal starten und testen" mit den Befehlen aus der Teststrategie
 * [ ] Step 5.4: Deployment dokumentieren
   * Ergebnis von PD-02 festhalten: Speicherort der Daten, Zeitzone, Umgebungsvariablen
+  * Hinweise und Prüfungen sind dokumentiert; die tatsächliche Render-Konfiguration ist unbekannt.
 
 ### [ ] Implementation Phase 6: Validation
 
@@ -230,7 +231,7 @@ Phase 1 und Phase 2 können ohne diese Entscheidungen beginnen, mit Ausnahme der
 
 * PD-01: Anmeldeverfahren. Empfehlung: ein Admin-Passwort als Umgebungsvariable mit Sitzungs-Cookie, ohne neue Abhängigkeit. Alternative: HTTP Basic Auth (weniger Code, aber kein Abmelden und Browser-Dialog statt Overlay).
 * PD-02: Deployment bei Render. Zu klären ist, ob dort der Quelltext-Bau von SQLite nötig ist, ob Datenbank und Snapshots auf einem dauerhaften Datenträger liegen und welche Zeitzone der Dienst hat. Die Konfiguration liegt nicht im Repository.
-* PD-03: Verbleib von `azure-functions-webpubsub-js/`. Empfehlung: entfernen, da nichts darauf verweist.
+* PD-03: `azure-functions-webpubsub-js/` entfernen. Vom Nutzer bestätigt.
 * PD-04: Reihenfolge von Phase 2 und Phase 3. Empfehlung: Phase 2 zuerst, weil die Schritte klein sind und das Testgerüst erproben. Ist die öffentliche Instanz vorher im Einsatz, Phase 3 vorziehen.
 
 ## Planning Log

@@ -18,7 +18,7 @@ test.each([
   '/api/minis5/teams', '/api/minis5/matches',
   '/api/festival/g1/teams', '/api/festival/g1/matches', '/api/festival/g1/meta',
   '/api/festival/g2/teams', '/api/festival/g2/matches', '/api/festival/g2/meta',
-  '/api/qr?text=test'
+  '/api/qr?text=test', '/assets/favicon.svg'
 ])('%s antwortet', async (url) => {
   await testServer.agent.get(url).expect(200);
 });

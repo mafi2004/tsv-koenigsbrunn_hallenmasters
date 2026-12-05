@@ -120,6 +120,7 @@ test('Festival: Siege und Neuverteilung aktualisieren den Viewer', async ({ page
   const viewer = await openViewer(browser, baseURL, '/festival/g1/viewer');
   await expect(viewer.locator('#fieldsContainer')).toContainText(names[0]);
   await expect(viewer.locator('#fieldsContainer img')).toHaveCount(0);
+  await expect(viewer.locator('#qrCode')).toHaveJSProperty('naturalWidth', 200);
   await viewer.evaluate(() => { window.e2ePageMarker = true; });
   const row = page.locator('#teamTable tbody tr').filter({ hasText: 'Festival 3' });
   const wins = page.waitForResponse(r => /\/api\/festival\/g1\/teams\/\d+\/wins$/.test(r.url()) && r.request().method() === 'POST');
@@ -139,4 +140,33 @@ test('Festival: Siege und Neuverteilung aktualisieren den Viewer', async ({ page
   await expect(viewer.locator('.fieldCard')).toHaveCount(2);
   expect(await viewer.evaluate(() => window.e2ePageMarker)).toBe(true);
   await viewer.close();
+});
+
+for (const mode of ['g1', 'g2']) {
+  test(`Festival ${mode}: Reset entfernt nur Daten dieser Gruppe und aktualisiert den Viewer`, async ({ page, browser, baseURL, request }) => {
+    await post(request, '/api/festival/g1/teams', { name: 'Festival G1' });
+    await post(request, '/api/festival/g2/teams', { name: 'Festival G2' });
+    await login(page, `/festival/${mode}/admin`);
+    const viewer = await openViewer(browser, baseURL, `/festival/${mode}/viewer`);
+    await expect(viewer.locator('#fieldsContainer')).toContainText(`Festival ${mode.toUpperCase()}`);
+    await page.locator('a[href="/config.html"]').click();
+    await expect(page).toHaveURL(/\/config\.html$/);
+    page.on('dialog', dialog => dialog.accept(dialog.type() === 'prompt' ? 'RESET' : undefined));
+    const reset = page.waitForResponse(r => r.url().endsWith(`/admin/reset-festival-${mode}`) && r.request().method() === 'POST');
+    await page.locator(`#reset-festival-${mode}`).click();
+    expect((await reset).ok()).toBeTruthy();
+    await expect(viewer.locator('#fieldsContainer .teamRow')).toHaveCount(0);
+    const other = mode === 'g1' ? 'g2' : 'g1';
+    const remaining = await request.get(`/api/festival/${other}/teams`);
+    expect((await remaining.json()).map(team => team.name)).toContain(`Festival ${other.toUpperCase()}`);
+    await viewer.close();
+  });
+}
+
+test('5v5-Viewer lädt ohne JavaScript-Fehler', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/5v5/viewer.html');
+  await expect(page.locator('#matchesTable tbody')).toBeAttached();
+  expect(errors).toEqual([]);
 });

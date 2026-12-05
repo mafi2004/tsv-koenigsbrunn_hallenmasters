@@ -151,7 +151,6 @@ const qrRouter          = require('./routes/qr');
 // -----------------------------------------------------------------------------
 // Routen importieren (5v5)
 // -----------------------------------------------------------------------------
-const minis5Router        = require('./routes/minis5')(io5);
 const minis5TeamsRouter   = require('./routes/minis5/teams')(io5);
 const minis5MatchesRouter = require('./routes/minis5/matches')(io5);
 
@@ -180,7 +179,6 @@ app.use('/api/meta', metaRouter);
 app.use('/api/qr', qrRouter);
 
 // 5v5
-app.use('/api/minis5', minis5Router);
 app.use('/api/minis5/teams', minis5TeamsRouter);
 app.use('/api/minis5/matches', minis5MatchesRouter);
 

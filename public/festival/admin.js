@@ -10,6 +10,8 @@ const mode = window.location.pathname.split("/")[2];
 const socket = io(`/festival_${mode}`);
 
 socket.on("festival:teams:updated", loadTeams);
+socket.on(`reset-festival-${mode}`, () => location.reload());
+socket.on("reset-all", () => location.reload());
 socket.on("festival:meta:updated", () => {
   loadFieldCount();
   loadGameType();

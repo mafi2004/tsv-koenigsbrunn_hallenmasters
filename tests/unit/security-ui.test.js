@@ -40,6 +40,21 @@ test('Festival-Admin und Viewer zeigen Teamnamen als Text', async () => {
   }
 });
 
+test('Festival-Viewer erzeugt den QR-Code über die eigene API', async () => {
+  const viewer = open(['festival', 'g1', 'viewer.html'], ['festival', 'viewer.js']);
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    viewer.window.generateQrCode();
+    const qr = new URL(viewer.window.document.getElementById('qrCode').src);
+    expect(qr.origin).toBe('http://localhost');
+    expect(qr.pathname).toBe('/api/qr');
+    expect(qr.searchParams.get('text')).toBe(viewer.window.document.body.dataset.qrUrl);
+    expect(qr.searchParams.get('size')).toBe('200');
+  } finally {
+    viewer.window.close();
+  }
+});
+
 test('Festival-Admin behält einen abgelehnten Teamnamen und meldet den Fehler', async () => {
   const admin = open(['festival', 'g1', 'admin.html'], ['festival', 'admin.js']);
   const input = admin.window.document.getElementById('teamName');
