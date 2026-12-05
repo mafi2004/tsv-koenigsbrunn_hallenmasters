@@ -28,7 +28,7 @@ module.exports = (io3) => {
   // Schreibt eine Zeile in logs/admin.log (wird automatisch angelegt).
   // Wird genutzt, wenn ein History‑Eintrag korrigiert wird.
   // ---------------------------------------------------------------------------
-  const LOG_DIR = path.join(process.cwd(), 'logs');
+  const LOG_DIR = path.join(process.env.DATA_DIR || process.cwd(), 'logs');
   const LOG_FILE = path.join(LOG_DIR, 'admin.log');
 
   function logLine(line) {

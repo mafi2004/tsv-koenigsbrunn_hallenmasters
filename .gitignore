@@ -16,4 +16,5 @@ db/*.db-journal
 
 /coverage
 /logs
+/.local/
 *.db

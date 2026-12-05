@@ -1,4 +1,9 @@
-# 3. Königsbrunner Mini‑Fußball Hallenmasters  
+---
+title: 3. Königsbrunner Mini-Fußball Hallenmasters
+description: Turnierverwaltung und Live-Viewer für das Hallenmasters
+---
+
+## 3. Königsbrunner Mini‑Fußball Hallenmasters
 **Turnierverwaltung & Live‑Viewer für 3v3 und 5v5**
 
 Dieses Repository enthält das komplette Web‑System für das  
@@ -19,7 +24,7 @@ Das System ist vollständig mobiloptimiert und für Live‑Betrieb in der Halle 
 ## 🚀 Features
 
 ### **Admin‑Panel**
-- Passwortgeschützt (lokal via `admin_password.js`)
+- Passwort-Overlay im Browser, ohne serverseitigen Zugriffsschutz
 - Teams verwalten (Hinzufügen, Löschen, Import/Export)
 - Spielplan generieren (Startzeit, Spieldauer, Pausen)
 - Ergebnisse setzen (Sieger A/B oder Reset)
@@ -129,7 +134,7 @@ mit:
 
 ## 🔐 Passwortschutz
 
-Das Admin‑Panel ist durch ein Overlay geschützt.  
+Das Admin‑Panel verwendet ein Overlay im Browser. Es schützt die API nicht.
 Das Passwort wird in:
 
 public/admin_password.js
@@ -157,40 +162,53 @@ Der Viewer kann per Checkbox die Ansicht spiegeln:
 
 ---
 
-## 🛠 Entwicklung
+## 🛠 Lokale Entwicklung und Tests
 
-### Starten (lokal)
+Node.js 18 oder neuer ist erforderlich. Installiere die Abhängigkeiten und
+starte den lokalen Server:
 
-npm install
-npm start
+```powershell
+npm ci
+npm run dev:local
+```
 
+Der Server ist nur unter `127.0.0.1:3001` erreichbar und speichert Datenbank
+und Snapshots unter `.local/`. `PORT` und `DATA_DIR` können über
+Umgebungsvariablen geändert werden. `DB_PATH` überschreibt den Datenbankpfad;
+beim lokalen Server muss dieser innerhalb von `DATA_DIR` liegen und darf nicht
+die versionierte `tournament.db` sein.
+Beende den Server mit `Ctrl+C`.
 
-### Ordner für statische Dateien
+In einem zweiten Terminal können Beispieldaten angelegt werden:
 
-public/
+```powershell
+npm run seed
+```
 
+Der Befehl funktioniert nur mit dem lokalen Entwicklungsserver und nur, wenn
+alle Teamlisten leer sind. Bei einem Fehler können bereits angelegte Teams
+erhalten bleiben. Ist `PORT` gesetzt, muss er in beiden Terminals gleich sein.
 
-### API & Socket.IO laufen unter:
+Öffne <http://127.0.0.1:3001/> und wähle 3v3, 5v5 oder eine Festivalgruppe.
 
-/api/minis5
-/minis5 (Socket Namespace)
+```powershell
+npm test
+npm run test:unit
+npm run test:integration
+```
 
+Die Tests verwenden temporäre Datenbanken und starten ihren eigenen Server.
+Browser-End-to-End-Tests werden in einer späteren Phase eingerichtet.
 
----
+`npm start` verwendet weiterhin standardmäßig `./tournament.db` und `logs/`.
+Mit `DB_PATH` und `DATA_DIR` lassen sich diese Speicherorte überschreiben.
+SQLite verwendet bei der Installation standardmäßig ein vorgefertigtes Binary.
+Für einen Quelltext-Build kann `SQLITE_FROM_SOURCE=1` gesetzt werden; dazu sind
+die erforderlichen Compiler und Python-Werkzeuge nötig.
 
-## 🧪 Lokale Entwicklung (Empfohlen)
-
-- Lokalen Webserver starten (`npm start`)
-- Index öffnen:
-  - `http://localhost:3001/index.html`
-- Admin öffnen:
-  - `http://localhost/5v5/admin.html`
-  - `http://localhost/3v3/admin.html`
-- Viewer öffnen:
-  - `http://localhost:3001/5v5/viewer.html`
-  - `http://localhost:3001/3v3/viewer.html`
-- Socket‑Events werden automatisch verbunden
-
+> [!WARNING]
+> Der bisherige Passwortschutz läuft nur im Browser. Schreibende API-Routen
+> sind nicht serverseitig geschützt. Den Server nicht öffentlich betreiben.
 
 ---
 

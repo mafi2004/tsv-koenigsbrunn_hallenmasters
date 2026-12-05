@@ -105,6 +105,10 @@ app.use(express.static(path.join(__dirname, 'public')));
 // -----------------------------------------------------------------------------
 const db = require('./db');
 
+app.use((req, res, next) => {
+  db.ready.then(() => next(), next);
+});
+
 // -----------------------------------------------------------------------------
 // Routen importieren (3v3)
 // -----------------------------------------------------------------------------
@@ -271,9 +275,14 @@ app.post('/admin/reset-all', async (req, res) => {
 // -----------------------------------------------------------------------------
 if (require.main === module) {
   const PORT = process.env.PORT || 3001;
-  server.listen(PORT, () => {
-    console.log(`Backend läuft auf Port ${PORT}`);
+  db.ready.then(() => {
+    server.listen(PORT, () => {
+      console.log(`Backend läuft auf Port ${PORT}`);
+    });
+  }).catch((err) => {
+    console.error('Datenbankinitialisierung fehlgeschlagen:', err);
+    process.exitCode = 1;
   });
 }
 
-module.exports = app;
+module.exports = { app, server, io };

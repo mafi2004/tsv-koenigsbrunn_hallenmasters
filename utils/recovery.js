@@ -16,7 +16,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const SNAP_DIR = path.join(process.cwd(), 'logs', 'snapshots');
+const SNAP_DIR = path.join(process.env.DATA_DIR || process.cwd(), 'logs', 'snapshots');
 
 // ---------------------------------------------------------------------------
 // ensureDir(path)
