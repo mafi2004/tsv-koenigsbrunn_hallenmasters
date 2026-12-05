@@ -1080,9 +1080,14 @@ function computeNextRoundPayloadFromTop3() {
     throw new Error('Keine Spieldaten geladen.');
   }
 
-  const top3 = MATCHES.slice(0, 3);
+  const top3 = MATCHES.filter(m => {
+    const group = String(m?.groupName || '').trim().toUpperCase();
+    const round = Number(m?.round);
+    return !(['A', 'B', 'C'].includes(group) && round >= 3) &&
+      !(['D', 'E', 'F'].includes(group) && round >= 6);
+  }).slice(0, 3);
   if (top3.length !== 3) {
-    throw new Error('Mindestens 3 Spiele erforderlich.');
+    throw new Error('Keine Gruppe für eine weitere Runde vorhanden.');
   }
 
   const groupName = String(top3[0]?.groupName || '').trim();

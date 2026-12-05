@@ -191,6 +191,11 @@ erhalten bleiben. Ist `PORT` gesetzt, muss er in beiden Terminals gleich sein.
 
 Öffne <http://127.0.0.1:3001/> und wähle 3v3, 5v5 oder eine Festivalgruppe.
 
+Im 3v3-Modus spielt jedes Team drei Runden in A, B oder C. Nach der
+Neuverteilung spielt es drei weitere Runden in D, E oder F. Die Startzeit der
+Neuverteilung verwendet standardmäßig `Europe/Berlin`; mit
+`TOURNAMENT_TIME_ZONE` kann eine andere IANA-Zeitzone gesetzt werden.
+
 ```powershell
 npm test
 npm run test:unit

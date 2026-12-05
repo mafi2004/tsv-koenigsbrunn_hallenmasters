@@ -60,17 +60,6 @@ function groupClass(g) {
   return '';
 }
 
-/**
- * hhmmToNum("HH:MM")
- * - Wandelt Uhrzeit in Minuten um → für Sortierung
- */
-function hhmmToNum(h) {
-  const m = /^(\d{2}):(\d{2})$/.exec(h || '');
-  if (!m) return Number.POSITIVE_INFINITY;
-  return Number(m[1]) * 60 + Number(m[2]);
-}
-
-
 /* ============================================================================
    NAVIGATION (Tabs)
    - Buttons mit data-page="tiles" → zeigt #page-tiles
@@ -124,9 +113,7 @@ function renderTiles(matches) {
     rowsByTime.get(t).push(m);
   });
 
-  // Zeiten sortieren
-  const times = Array.from(rowsByTime.keys())
-    .sort((a, b) => hhmmToNum(a) - hhmmToNum(b));
+  const times = Array.from(rowsByTime.keys());
 
   // Die nächsten 2 Spiele hervorheben
   const upcoming = matches.filter(m => !m.winner).slice(0, 2);

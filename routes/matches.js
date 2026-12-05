@@ -15,24 +15,10 @@
 const express = require('express');
 const db = require('../db');
 const { appendOp, makeSnapshot } = require('../utils/recovery');
+const { addMinutesHHMM } = require('../utils/time');
 
 module.exports = (io3) => {
   const router = express.Router();
-
-  // ---------------------------------------------------------------------------
-  // addMinutesHHMM(hhmm, minutes)
-  // Hilfsfunktion: Addiert Minuten zu einer HH:MM-Zeit (24h-Format).
-  // Wird für die Startzeitberechnung verwendet.
-  // ---------------------------------------------------------------------------
-  function addMinutesHHMM(hhmm, minutes) {
-    const [h, m] = String(hhmm).split(':').map(Number);
-    if (!Number.isFinite(h) || !Number.isFinite(m)) return hhmm;
-    const DAY = 24 * 60;
-    let total = (h * 60 + m + minutes) % DAY;
-    if (total < 0) total += DAY;
-    const nh = Math.floor(total / 60), nm = total % 60;
-    return String(nh).padStart(2, '0') + ':' + String(nm).padStart(2, '0');
-  }
 
   // ---------------------------------------------------------------------------
   // GET /matches
@@ -104,7 +90,7 @@ module.exports = (io3) => {
             `
             SELECT DISTINCT UPPER(TRIM(groupName)) AS g
             FROM teams
-            WHERE groupName IS NOT NULL AND TRIM(groupName) <> ''
+            WHERE mode='3v3' AND groupName IS NOT NULL AND TRIM(groupName) <> ''
             ORDER BY g ASC
             `,
             [],
@@ -126,7 +112,7 @@ module.exports = (io3) => {
 
               // --- Teams der Gruppe laden ---
               db.all(
-                `SELECT * FROM teams WHERE UPPER(groupName)=? ORDER BY id ASC`,
+                `SELECT * FROM teams WHERE UPPER(groupName)=? AND mode='3v3' ORDER BY id ASC`,
                 [groupName],
                 (eT, teams) => {
                   if (eT) return res.status(500).json({ error: eT.message });
@@ -214,7 +200,7 @@ module.exports = (io3) => {
         db.run(`DELETE FROM group_state`, [], (err2) => {
           if (err2) return db.run(`ROLLBACK`, () => res.status(500).json({ error: err2.message }));
 
-          db.run(`DELETE FROM match_history`, [], (err3) => {
+          db.run(`DELETE FROM match_history WHERE mode='3v3'`, [], (err3) => {
             if (err3) return db.run(`ROLLBACK`, () => res.status(500).json({ error: err3.message }));
 
             db.run(`COMMIT`, async (commitErr) => {

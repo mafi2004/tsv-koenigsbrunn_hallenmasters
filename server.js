@@ -177,88 +177,102 @@ console.log("Namespaces:", io._nsps.keys());
 // RESET-ROUTES
 // -----------------------------------------------------------------------------
 
+const execSql = sql => new Promise((resolve, reject) =>
+  db.exec(sql, error => error ? reject(error) : resolve()));
+
+async function resetData(sql) {
+  await execSql('BEGIN IMMEDIATE');
+  try {
+    await execSql(sql);
+    await execSql('COMMIT');
+  } catch (error) {
+    try { await execSql('ROLLBACK'); } catch (rollbackError) {
+      console.error('Rollback des Resets fehlgeschlagen:', rollbackError);
+    }
+    throw error;
+  }
+}
+
 // --- Reset 3v3 ---
 app.post('/admin/reset-3v3', async (req, res) => {
   try {
-    await db.exec(`
+    await resetData(`
       DELETE FROM teams WHERE mode = '3v3';
       DELETE FROM matches WHERE mode = '3v3';
       DELETE FROM match_history WHERE mode = '3v3';
       DELETE FROM group_state;
-      VACUUM;
     `);
     io3.emit("reset-3v3");
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ success: false });
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 
 // --- Reset 5v5 ---
 app.post('/admin/reset-5v5', async (req, res) => {
   try {
-    await db.exec(`
+    await resetData(`
       DELETE FROM teams WHERE mode = '5v5';
       DELETE FROM matches WHERE mode = '5v5';
       DELETE FROM match_history WHERE mode = '5v5';
-      VACUUM;
     `);
     io5.emit("reset-5v5");
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ success: false });
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 
 // --- Reset Festival G1 ---
 app.post('/admin/reset-festival-g1', async (req, res) => {
   try {
-    await db.exec(`
+    await resetData(`
       DELETE FROM teams   WHERE mode = 'g1';
       DELETE FROM matches WHERE mode = 'g1';
       DELETE FROM match_history WHERE mode = 'g1';
-      VACUUM;
+      DELETE FROM festival_meta WHERE mode = 'g1';
     `);
     ioF_g1.emit("reset-festival-g1");
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ success: false });
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 
 // --- Reset Festival G2 ---
 app.post('/admin/reset-festival-g2', async (req, res) => {
   try {
-    await db.exec(`
+    await resetData(`
       DELETE FROM teams   WHERE mode = 'g2';
       DELETE FROM matches WHERE mode = 'g2';
       DELETE FROM match_history WHERE mode = 'g2';
-      VACUUM;
+      DELETE FROM festival_meta WHERE mode = 'g2';
     `);
     ioF_g2.emit("reset-festival-g2");
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ success: false });
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 
 // --- Komplett-Reset ---
 app.post('/admin/reset-all', async (req, res) => {
   try {
-    await db.exec(`
+    await resetData(`
       DELETE FROM teams;
       DELETE FROM matches;
       DELETE FROM match_history;
       DELETE FROM group_state;
       DELETE FROM admin_ops;
       DELETE FROM admin_snapshots;
+      DELETE FROM festival_meta;
       UPDATE tournament_meta SET 
         yearLabel = NULL,
         timeHHMM = NULL,
         dur = NULL,
         brk = NULL,
         updatedAt = datetime('now');
-      VACUUM;
     `);
     io3.emit("reset-all");
     io5.emit("reset-all");
@@ -266,7 +280,7 @@ app.post('/admin/reset-all', async (req, res) => {
     ioF_g2.emit("reset-all");
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ success: false });
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 

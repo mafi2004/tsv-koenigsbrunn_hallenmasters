@@ -58,7 +58,7 @@ test('Teamänderung speichert Snapshot im isolierten Datenverzeichnis', async ()
 
 test('History-Protokoll wird im isolierten Datenverzeichnis geschrieben', async () => {
   await new Promise((resolve, reject) => testServer.db.run(
-    `INSERT INTO match_history (groupName, round, field, teamA, teamB) VALUES ('A', 1, 1, 1, 2)`,
+    `INSERT INTO match_history (groupName, round, field, teamA, teamB, mode) VALUES ('A', 1, 1, 1, 2, '3v3')`,
     error => error ? reject(error) : resolve()
   ));
   await request(testServer.app).patch('/api/history/1/winner').send({ winner: 1 }).expect(200);

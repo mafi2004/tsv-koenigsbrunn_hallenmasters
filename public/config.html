@@ -226,12 +226,14 @@
         return;
       }
 
-      const res = await fetch(`/admin/reset-${type}`, {
-        method: "POST"
-      });
-
-      const data = await res.json();
-      alert(data.message || "Reset ausgeführt");
+      try {
+        const res = await fetch(`/admin/reset-${type}`, { method: "POST" });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.error || "Reset fehlgeschlagen");
+        alert(data.message || "Reset ausgeführt");
+      } catch (error) {
+        alert(`Reset fehlgeschlagen: ${error.message}`);
+      }
     }
   </script>
 

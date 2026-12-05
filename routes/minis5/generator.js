@@ -16,13 +16,7 @@
    addMinutes(hhmm, minutes)
    Addiert Minuten zu einer HH:MM-Zeit.
 ------------------------------------------------------- */
-function addMinutes(hhmm, minutes) {
-  const [h, m] = hhmm.split(':').map(Number);
-  const total = h * 60 + m + minutes;
-  const hh = String(Math.floor(total / 60)).padStart(2, '0');
-  const mm = String(total % 60).padStart(2, '0');
-  return `${hh}:${mm}`;
-}
+const { addMinutesHHMM: addMinutes } = require('../../utils/time');
 
 /* -------------------------------------------------------
    Round Robin für 6 Teams (korrekt)
@@ -174,7 +168,7 @@ function scheduleAB(roundsA, roundsB, schedule) {
     time = addMinutes(slot3, dur + brk);
   }
 
-  return all;
+  return all.map((match, index) => ({ ...match, round: Math.floor(index / 6) + 1 }));
 }
 
 /* -------------------------------------------------------

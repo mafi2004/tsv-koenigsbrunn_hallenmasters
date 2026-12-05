@@ -53,6 +53,7 @@ async function initialize() {
     const columns = await all('PRAGMA table_info(matches)');
     const typeOf = (name) => String(columns.find(column => column.name === name)?.type || '').trim().toUpperCase();
     const hasPlannedStart = columns.some(column => column.name === 'plannedStart');
+    const hasMode = columns.some(column => column.name === 'mode');
     if (typeOf('winner') !== 'INTEGER' || typeOf('field') !== 'INTEGER' ||
         typeOf('round') !== 'INTEGER' || !hasPlannedStart) {
       console.log('Migration matches: winner/field/round -> INTEGER, plannedStart TEXT hinzufügen …');
@@ -70,7 +71,7 @@ async function initialize() {
             CASE WHEN field IS NULL THEN NULL ELSE CAST(field AS INTEGER) END,
             scoreA, scoreB,
             CASE WHEN winner IS NULL THEN NULL ELSE CAST(winner AS INTEGER) END,
-            ${hasPlannedStart ? 'plannedStart' : 'NULL'}, '3v3'
+            ${hasPlannedStart ? 'plannedStart' : 'NULL'}, ${hasMode ? 'mode' : "'3v3'"}
           FROM matches`);
         await run('DROP TABLE matches');
         await run('ALTER TABLE matches_migr RENAME TO matches');
@@ -107,6 +108,38 @@ async function initialize() {
   await run(`INSERT OR IGNORE INTO tournament_meta
     (id, yearLabel, timeHHMM, dur, brk, updatedAt)
     VALUES (1, NULL, NULL, NULL, NULL, datetime('now'))`);
+
+  const festivalTable = await get(`SELECT name FROM sqlite_master WHERE type='table' AND name='festival_meta'`);
+  if (!festivalTable) {
+    await run('BEGIN IMMEDIATE');
+    try {
+      await run(`CREATE TABLE festival_meta (
+        mode TEXT PRIMARY KEY CHECK (mode IN ('g1', 'g2')),
+        settings TEXT NOT NULL, updatedAt TEXT
+      )`);
+      const row = await get(`SELECT yearLabel FROM tournament_meta WHERE id=1`);
+      let legacy;
+      try { legacy = JSON.parse(row?.yearLabel); } catch { legacy = null; }
+      const festival = legacy && typeof legacy === 'object' && !Array.isArray(legacy) &&
+        Object.keys(legacy).length === 1 && legacy.festival;
+      if (festival && typeof festival === 'object' && !Array.isArray(festival) &&
+          Object.keys(festival).length > 0 &&
+          Object.keys(festival).every(key => ['g1', 'g2'].includes(key)) &&
+          Object.values(festival).every(value => value && typeof value === 'object' && !Array.isArray(value))) {
+        for (const [mode, settings] of Object.entries(festival)) {
+          await run(`INSERT INTO festival_meta (mode, settings, updatedAt) VALUES (?, ?, datetime('now'))`,
+            [mode, JSON.stringify(settings)]);
+        }
+        await run(`UPDATE tournament_meta SET yearLabel=NULL WHERE id=1`);
+      }
+      await run('COMMIT');
+    } catch (error) {
+      try { await run('ROLLBACK'); } catch (rollbackError) {
+        console.error('Rollback der Festival-Migration fehlgeschlagen:', rollbackError);
+      }
+      throw error;
+    }
+  }
 }
 
 db.ready = opened.then(initialize);

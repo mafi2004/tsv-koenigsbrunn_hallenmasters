@@ -79,67 +79,67 @@ Der lokale Server ist auf drei Wegen nutzbar: im Testprozess (Integration), von 
 
 ## Implementation Checklist
 
-### [ ] Implementation Phase 1: Lokale Lauffähigkeit und Testfundament
+### [x] Implementation Phase 1: Lokale Lauffähigkeit und Testfundament
 
 <!-- parallelizable: false -->
 
 Keine Änderung am fachlichen Verhalten. Diese Phase ist Voraussetzung für alle weiteren.
 
-* [ ] Step 1.1: Installation reparieren (F-01)
+* [x] Step 1.1: Installation reparieren (F-01)
   * `package.json`: `postinstall` baut SQLite nur noch auf ausdrücklichen Wunsch aus dem Quelltext, zum Beispiel über `scripts/postinstall.js` mit Schalter `SQLITE_FROM_SOURCE=1`
   * Abnahme: `npm ci` endet auf Windows mit Exit-Code 0 und `node -e "require('sqlite3')"` läuft
   * Abhängig von PD-02 für das Deployment
-* [ ] Step 1.2: Speicherorte konfigurierbar machen
+* [x] Step 1.2: Speicherorte konfigurierbar machen
   * `db.js`: `DB_PATH`, Standard `./tournament.db`
   * `utils/recovery.js`, `routes/history.js`: `DATA_DIR`, Standard wie bisher `process.cwd()`
   * Abnahme: Ohne gesetzte Variablen ist das Verhalten unverändert
-* [ ] Step 1.3: Datenbank-Bereitschaft und testbarer Server
+* [x] Step 1.3: Datenbank-Bereitschaft und testbarer Server
   * `db.js` stellt ein Promise bereit, das nach Schema-Anlage und Migration erfüllt ist
   * `server.js` exportiert `app`, `server` und `io` und wartet vor `listen` auf die Datenbank
   * `tests/unit/api/teams.test.js` ist der einzige Importeur von `server.js` und wird in Step 1.5 ersetzt
-* [ ] Step 1.4: Lokaler Start und Beispieldaten
+* [x] Step 1.4: Lokaler Start und Beispieldaten
   * `scripts/dev-local.js`: startet den Server mit `DATA_DIR=.local`, Port 3001; `.local/` in `.gitignore`
   * `scripts/seed.js`: legt über die API Beispieldaten an (3v3 aus `teams_sample.json`, 5v5 mit 12 Teams, Festival)
   * `package.json`: Skripte `dev:local` und `seed`
-* [ ] Step 1.5: Testgerüst und Ersatz der defekten Tests (F-02)
+* [x] Step 1.5: Testgerüst und Ersatz der defekten Tests (F-02)
   * `tests/helpers/testServer.js`: temporäres Verzeichnis, Umgebungsvariablen setzen, Server auf Port 0 starten, sauber schließen
   * Die fünf vorhandenen Testdateien löschen oder neu schreiben
   * `tests/integration/smoke.test.js`: alle Seiten und lesenden Routen liefern 200, Socket-Handshake je Namespace
   * `tests/unit/`: 5v5-Generator (15 Paarungen je Gruppe, 30 Spiele, keine direkten Folgespiele)
-* [ ] Step 1.6: Phase validieren
+* [x] Step 1.6: Phase validieren
   * `npm ci`, `npm test` grün, `npm run dev:local` und `npm run seed` von Hand geprüft, `git status` zeigt keine Änderung an `tournament.db`
 
-### [ ] Implementation Phase 2: Datenintegrität
+### [x] Implementation Phase 2: Datenintegrität
 
 <!-- parallelizable: true -->
 
 Jeder Schritt: zuerst der Regressionstest (rot), dann die Korrektur (grün).
 
-* [ ] Step 2.1: Modus-Filter im 3v3-Ablauf (F-06)
+* [x] Step 2.1: Modus-Filter im 3v3-Ablauf (F-06)
   * `routes/matches.js` (Team- und Gruppenabfrage), `routes/funino.js` (Gruppenliste), `routes/schedule.js` (Gruppen und aktive Gruppen), `routes/history.js`
   * Test: 5v5-Teams in Gruppe A, danach 3v3-Gruppenstart; erwartet werden nur 3v3-Teams
-* [ ] Step 2.2: Eigener Speicher für Festival-Einstellungen (F-05)
+* [x] Step 2.2: Eigener Speicher für Festival-Einstellungen (F-05)
   * Neue Tabelle `festival_meta` je Gruppe; `routes/festival/meta.js` liest und schreibt dort
   * `db.js`: einmalige Übernahme eines vorhandenen JSON aus `tournament_meta.yearLabel`
   * `server.js`: `reset-all` leert auch `festival_meta`
   * Test: Festival speichern, 3v3-Label speichern, beide Werte bleiben erhalten
-* [ ] Step 2.3: Vollständige und fehlertolerante Wiederherstellung (F-07)
+* [x] Step 2.3: Vollständige und fehlertolerante Wiederherstellung (F-07)
   * `utils/recovery.js`: Snapshot enthält alle Team-Spalten, `match_history`, `tournament_meta`, `festival_meta`; alte Snapshots ohne diese Teile bleiben einspielbar
   * `routes/adminOps.js`: Fehler beim Einspielen führen zu 500 statt zu einer unbehandelten Ablehnung
   * Tests: `wins` und `field` überleben die Wiederherstellung; defekte Snapshot-Datei liefert 500 und der Server antwortet danach weiter
-* [ ] Step 2.4: 5v5-Spielplan (F-08)
+* [x] Step 2.4: 5v5-Spielplan (F-08)
   * `routes/minis5/generator.js` liefert die Runde mit; `routes/minis5/matches.js` übernimmt sie und akzeptiert Pause 0
   * Gemeinsamer Zeithelfer in `utils/time.js` mit Überlauf über Mitternacht, genutzt von 3v3 und 5v5
   * Tests: Runden 1 bis 5 je Gruppe; Pause 0 liefert 200; `23:50 + 20` ergibt `00:10`
-* [ ] Step 2.5: Reset-Routen und Zeitplan-Neuberechnung (F-09, F-10)
+* [x] Step 2.5: Reset-Routen und Zeitplan-Neuberechnung (F-09, F-10)
   * `server.js`: Antwort und Ereignis erst nach abgeschlossenem Löschen, Fehler führen zu 500
   * `public/config.html`: zeigt das tatsächliche Ergebnis
   * `routes/schedule.js`: Ereignis über das übergebene `io3`, Updates nacheinander vor dem COMMIT
   * Tests: Zustand direkt nach der Reset-Antwort leer; Socket-Client empfängt das Ereignis nach der Neuberechnung
-* [ ] Step 2.6: Neuverteilung 3v3 (F-11)
+* [x] Step 2.6: Neuverteilung 3v3 (F-11)
   * `routes/reseedGroups.js`: Pause 0 zulassen; Startzeit über eine Funktion mit fester Zeitzone `Europe/Berlin`, überschreibbar per Umgebungsvariable
   * Tests: Zeitfunktion als Unit-Test; vollständiger 3v3-Turnierlauf als Integrationstest (18 Teams, drei Runden, Neuverteilung, drei weitere Runden, jedes Team 6 Spiele, Gruppen D bis F mit je 6 Teams)
-* [ ] Step 2.7: Phase validieren
+* [x] Step 2.7: Phase validieren
   * `npm test` grün; Generalprobe 3v3 und 5v5 mit `npm run dev:local`
 
 ### [ ] Implementation Phase 3: Zugriffsschutz und HTML-Filter
