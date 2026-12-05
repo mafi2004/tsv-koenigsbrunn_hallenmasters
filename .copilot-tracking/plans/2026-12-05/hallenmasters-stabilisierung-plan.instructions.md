@@ -178,18 +178,19 @@ Unabhängig von Phase 2, setzt Phase 1 voraus. Abhängig von PD-01.
 
 Setzt Phase 3 voraus, weil die Tests die Anmeldung nutzen.
 
-* [ ] Step 4.1: Playwright-Konfiguration
+* [x] Step 4.1: Playwright-Konfiguration
   * `playwright.config.js`: `webServer` startet `scripts/dev-local.js` mit eigenem Port, temporärem `DATA_DIR` und Test-Passwort; `E2E_BASE_URL` schaltet auf einen laufenden Server um; nur Chromium
-* [ ] Step 4.2: E2E-Szenarien
+* [x] Step 4.2: E2E-Szenarien
   * 5v5: anmelden, Teams anlegen, Spielplan erzeugen, Sieger setzen, Viewer zeigt den Pokal ohne Neuladen
   * 3v3: Daten per API anlegen, Gruppe starten, drei Sieger, nächste Runde, Viewer zeigt Runde 2
   * Festival: Teams, Siege, Neuverteilung, Viewer zeigt die Felder
   * Zugriff: Admin-Seite ohne Anmeldung zeigt das Overlay
-* [ ] Step 4.3: CI in Betrieb nehmen (F-02b)
+* [x] Step 4.3: CI in Betrieb nehmen (F-02b)
   * Workflow nach `.github/workflows/tests.yml` verschieben, `npm ci` verwenden, Bericht bei Fehlschlag hochladen
   * `.github/workflow/` und `tests/.github/` entfernen
 * [ ] Step 4.4: Phase validieren
   * `npm run test:e2e` lokal grün; erster Lauf auf GitHub grün
+  * Der erste GitHub-Actions-Lauf bleibt bis zur Veröffentlichung des Branches offen.
 
 ### [ ] Implementation Phase 5: Aufräumen und Dokumentation
 

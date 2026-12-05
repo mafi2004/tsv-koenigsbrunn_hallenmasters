@@ -218,7 +218,28 @@ npm run test:integration
 ```
 
 Die Tests verwenden temporäre Datenbanken und starten ihren eigenen Server.
-Browser-End-to-End-Tests werden in einer späteren Phase eingerichtet.
+Für die Browser-Tests installierst du Chromium und startest die Tests:
+
+```powershell
+npx playwright install chromium
+npm run test:e2e
+```
+
+Die End-to-End-Tests starten einen eigenen Server auf Port 34853 mit einer
+temporären Datenbank. Ist der Port belegt, schlägt der Start fehl; mit
+`E2E_PORT` kannst du einen anderen Port wählen. Ein bereits installierter
+Chromium-Browser kann über `E2E_BROWSER_PATH` verwendet werden.
+
+> [!WARNING]
+> Die Tests löschen vor jedem Szenario die Daten des Testservers. Verwende
+> niemals einen Server mit Turnierdaten oder eine öffentliche Instanz.
+
+Für einen separat gestarteten lokalen Entwicklungsserver kannst du
+`E2E_BASE_URL` auf dessen Origin setzen. Setze außerdem
+`E2E_ALLOW_DESTRUCTIVE=1` und `E2E_ADMIN_PASSWORD` auf das Passwort dieses
+Testservers. Nur lokale HTTP-Adressen sind erlaubt. Ohne diese ausdrückliche
+Freigabe laufen keine Tests gegen einen bereits gestarteten Server.
+Der HTML-Bericht liegt nach dem Testlauf unter `playwright-report/`.
 
 `npm start` benötigt `ADMIN_PASSWORD` und verwendet weiterhin standardmäßig
 `./tournament.db` und `logs/`.
