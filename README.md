@@ -1,5 +1,5 @@
 ---
-title: 3. Königsbrunner Mini-Fußball Hallenmasters
+title: Königsbrunner Mini-Fußball Hallenmasters
 description: Turnierverwaltung und Live-Viewer für das Hallenmasters
 ---
 
@@ -9,6 +9,10 @@ Das System verwaltet 3v3- und 5v5-Turniere sowie die Festivalgruppen 1 und 2.
 Für jedes Modul gibt es eine Admin- und eine öffentliche Viewer-Seite.
 Änderungen werden über Socket.IO an die Viewer übertragen. Die Admin-Seiten
 bieten Teamverwaltung und modulabhängige Spiel- oder Feldeinstellungen.
+
+Für die Turniervertretung gibt es eine [Betriebsanleitung](./HowTo.md).
+Der [Architekturentwurf](./architecture.md) beschreibt Komponenten,
+Datenflüsse und offene Betriebsfragen.
 
 ## Projektstruktur
 
@@ -75,9 +79,9 @@ Der Viewer kann per Checkbox die Ansicht spiegeln:
 
 ## 📱 Responsive Design
 
-- Mobile‑optimierte Schriftgrößen
-- Tiles und Tabellen passen sich dynamisch an
-- Hallenlayout skaliert sauber auf Smartphones
+Die Oberflächen enthalten Regeln für unterschiedliche Bildschirmgrößen.
+Eine vollständige Prüfung auf Smartphones, Tastaturbedienbarkeit und
+Barrierefreiheit steht noch aus.
 
 ---
 
@@ -156,6 +160,19 @@ Für einen separat gestarteten lokalen Entwicklungsserver kannst du
 Testservers. Nur lokale HTTP-Adressen sind erlaubt. Ohne diese ausdrückliche
 Freigabe laufen keine Tests gegen einen bereits gestarteten Server.
 Der HTML-Bericht liegt nach dem Testlauf unter `playwright-report/`.
+Mit `Start-Process .\playwright-report\index.html` öffnest du ihn unter
+PowerShell. Ein neuer Lauf kann einen vorhandenen Bericht überschreiben.
+
+Für einen separaten Jest-Coverage-Bericht:
+
+```powershell
+node .\node_modules\jest\bin\jest.js --coverage --runInBand
+Start-Process .\coverage\lcov-report\index.html
+```
+
+Der Bericht erfasst die von Jest instrumentierten Dateien, nicht die
+Playwright-Abdeckung oder automatisch alle Projektdateien. Ein neuer Lauf
+kann den vorhandenen Bericht unter `coverage/` überschreiben.
 
 `npm start` benötigt `ADMIN_PASSWORD` und verwendet weiterhin standardmäßig
 `./tournament.db` und `logs/`.

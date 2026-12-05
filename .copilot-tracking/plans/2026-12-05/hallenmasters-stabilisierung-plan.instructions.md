@@ -217,22 +217,79 @@ Setzt Phase 3 voraus, weil die Tests die Anmeldung nutzen.
 
 <!-- parallelizable: false -->
 
-* [ ] Step 6.1: Vollständige Prüfung
+* [x] Step 6.1: Vollständige Prüfung
   * Frisches `npm ci`, `npm test`, `npm run test:e2e`
-  * `npm audit` auswerten (bisher nicht ausgeführt)
+  * `npm audit` auswerten
   * Generalprobe mit lokalem Server: komplettes 3v3-Turnier, 5v5-Turnier, Festival mit zwei Gruppen, Snapshot und Wiederherstellung, Reset
-* [ ] Step 6.2: Kleine Nacharbeiten direkt beheben
+  * In isolierter Testkopie: 76 Unit-/Integrationstests und 7 Browser-Tests bestanden. Generalprobe und Neustart mit isolierter Datenbank bestanden.
+  * Audit nach kompatiblen Aktualisierungen: 30 Befunde insgesamt, darunter 1 kritisch; davon 10 Produktionsabhängigkeiten, darunter 1 kritisch. Die kritische Meldung betrifft `tar` in der SQLite-Installations-/Baukette.
+* [x] Step 6.2: Kleine Nacharbeiten direkt beheben
+  * Kompatible Abhängigkeiten aktualisiert und erneute Neuinstallation sowie Tests geprüft. Verbleibende Major-Upgrades sind separat zu prüfen.
 * [ ] Step 6.3: Blockierende Punkte berichten
   * Probe-Deployment prüfen: Installation, Start, Anmeldung, Datenhaltung nach Neustart
+  * Tatsächliches Render-Deployment und dauerhafter Datenträger nicht geprüft. Erster GitHub-Actions-Lauf auf `v5` steht ebenfalls aus.
 
-## Offene Entscheidungen
+## Offene Punkte und Entscheidungen
 
-Phase 1 und Phase 2 können ohne diese Entscheidungen beginnen, mit Ausnahme der Deployment-Seite von Step 1.1.
+Stand 2026-12-05. Bereits erledigte Schritte bleiben in der Checkliste oben
+markiert; die folgenden Punkte sind noch nicht als erledigt nachgewiesen.
 
-* PD-01: Anmeldeverfahren. Empfehlung: ein Admin-Passwort als Umgebungsvariable mit Sitzungs-Cookie, ohne neue Abhängigkeit. Alternative: HTTP Basic Auth (weniger Code, aber kein Abmelden und Browser-Dialog statt Overlay).
-* PD-02: Deployment bei Render. Zu klären ist, ob dort der Quelltext-Bau von SQLite nötig ist, ob Datenbank und Snapshots auf einem dauerhaften Datenträger liegen und welche Zeitzone der Dienst hat. Die Konfiguration liegt nicht im Repository.
-* PD-03: `azure-functions-webpubsub-js/` entfernen. Vom Nutzer bestätigt.
-* PD-04: Reihenfolge von Phase 2 und Phase 3. Empfehlung: Phase 2 zuerst, weil die Schritte klein sind und das Testgerüst erproben. Ist die öffentliche Instanz vorher im Einsatz, Phase 3 vorziehen.
+### Vor öffentlichem Betrieb oder Deployment
+
+* [ ] Produktionspasswort wechseln und sicher an die Vertretung übergeben
+  (Step 3.3). Das frühere Passwort wurde öffentlich ausgeliefert.
+* [ ] Render-Konfiguration prüfen und dokumentieren (PD-02 und Step 5.4):
+  HTTPS, `DB_PATH`, `DATA_DIR`, dauerhaften Speicher für Datenbank und
+  Snapshots, Zeitzone und gegebenenfalls SQLite-Build aus Quelltext.
+* [ ] Vor Git-Update oder Deployment Datenbank und Snapshots außerhalb des
+  Checkouts sichern. Rücksicherung auf einer getrennten Testinstanz einschließlich
+  der in der Datenbank gespeicherten Snapshot-Dateipfade erproben. Ein
+  Komplett-Reset entfernt die Snapshot-Einträge aus der Datenbank.
+* [ ] Probe-Deployment durchführen und Installation, Start, Anmeldung sowie
+  Datenbestand nach einem Neustart kontrollieren (Step 6.3).
+* [ ] Alle Admin-Aktionen je Modul manuell durchgehen und mit Viewer auf einem
+  zweiten Gerät prüfen (Step 3.6). Bisher wurden ausgewählte Aktionen und
+  isolierte Turnierabläufe geprüft, nicht alle Aktionen in der Zielumgebung.
+* [ ] Nach Veröffentlichung den ersten GitHub-Actions-Lauf prüfen und
+  gegebenenfalls Fehler beheben (Step 4.4).
+* [ ] Verbleibende Abhängigkeitsbefunde prüfen und eine sichere Update-Strategie
+  festlegen. Letzter dokumentierter Audit nach kompatiblen Updates: 30
+  Befunde insgesamt, davon 10 bei Produktionsabhängigkeiten und ein
+  kritischer Befund in der SQLite-Installations-/Baukette. Aktualisierungen
+  und erneuten Audit in einer getrennten Testumgebung prüfen.
+* [ ] QR-Ziele auf allen Turniergeräten prüfen. Die Festival-Viewer enthalten
+  fest hinterlegte Render-Adressen; bei anderer öffentlicher Adresse ist eine
+  Anpassung erforderlich.
+
+### Weitere Prüfung und Entscheidungen
+
+* [ ] Darstellung und Bedienung systematisch auf kleinen Bildschirmen, mit
+  Tastatur und hinsichtlich Barrierefreiheit prüfen. CSS-Dateien und
+  Inline-CSS wurden syntaktisch geprüft, aber keine vollständige visuelle
+  oder Accessibility-Prüfung durchgeführt. Reset-Karten für 3v3, 5v5 und
+  Komplett-Reset in `public/config.html` sind klickbare `div`-Elemente.
+* [ ] Umfang und Schwerpunkte weiterer Tests festlegen. Der Jest-Bericht
+  erfasst nur instrumentierte Dateien und keine Playwright-Abdeckung; er
+  ist kein Nachweis für alle Oberflächen oder Bedienabläufe.
+* [ ] REST-Bewertung und gegebenenfalls Umfang einer API-Überarbeitung
+  entscheiden. Die Schnittstellen sind REST-artig, aber nicht einheitlich
+  ressourcenorientiert: Neben Ressourcenrouten wie `GET /api/teams` gibt es
+  Aktionsrouten wie `POST /api/funino/nextRound`,
+  `POST /api/minis5/matches/generate` und `POST /admin/reset-all`.
+  Antworten verwenden unter anderem `ok`, `success` und `error`; eine
+  Ressourcenerstellung liefert teils 200 statt 201. Socket.IO ist ein
+  separater ereignisbasierter Kanal. Einheitliche Ressourcen, Statuscodes
+  und Fehlerformate wären ein gesonderter, potenziell inkompatibler Umbau;
+  Clients und Tests müssten mit angepasst werden. Eine API-Änderung ist noch
+  nicht beschlossen. Siehe `architecture.md`, Abschnitt Schnittstellen.
+* [ ] Optional zurückgestellte Arbeiten WI-01 bis WI-05 im Planning Log
+  priorisieren oder ausdrücklich verwerfen.
+
+### Bereits getroffene Entscheidungen
+
+* PD-01: Admin-Passwort über Umgebungsvariable mit Sitzungs-Cookie umgesetzt.
+* PD-03: `azure-functions-webpubsub-js/` wurde auf Nutzerwunsch entfernt.
+* PD-04: Phase 2 wurde vor Phase 3 umgesetzt.
 
 ## Planning Log
 
