@@ -106,10 +106,13 @@ module.exports = (io3) => {
             return res.status(404).json({ error: 'Kein Snapshot gefunden.' });
           }
 
-          await restoreFromSnapshot(db, row.path);
-          io3.emit?.('recovery:done', { id: row.id, ts: row.ts });
-
-          res.json({ ok: true, snapshotId: row.id, ts: row.ts });
+          try {
+            await restoreFromSnapshot(db, row.path);
+            io3.emit?.('recovery:done', { id: row.id, ts: row.ts });
+            res.json({ ok: true, snapshotId: row.id, ts: row.ts });
+          } catch (error) {
+            res.status(500).json({ ok: false, error: error.message });
+          }
         }
       );
     } catch (e) {
@@ -145,10 +148,13 @@ module.exports = (io3) => {
             return res.status(404).json({ error: 'Snapshot nicht gefunden.' });
           }
 
-          await restoreFromSnapshot(db, row.path);
-          io3.emit?.('recovery:done', { id: row.id, ts: row.ts });
-
-          res.json({ ok: true, snapshotId: row.id, ts: row.ts });
+          try {
+            await restoreFromSnapshot(db, row.path);
+            io3.emit?.('recovery:done', { id: row.id, ts: row.ts });
+            res.json({ ok: true, snapshotId: row.id, ts: row.ts });
+          } catch (error) {
+            res.status(500).json({ ok: false, error: error.message });
+          }
         }
       );
     } catch (e) {

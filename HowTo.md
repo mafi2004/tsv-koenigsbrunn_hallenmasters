@@ -1,0 +1,280 @@
+---
+title: Turnierbetrieb und Vertretung
+description: Anleitung für Vorbereitung, Durchführung und Wiederherstellung des Hallenmasters
+---
+
+## Vor dem Turnier klären
+
+Diese Anleitung richtet sich an die Person, die das Turnier stellvertretend
+betreut. Vor dem Veranstaltungstag müssen folgende Angaben außerhalb dieses
+Repositorys sicher und für die Vertretung zugänglich hinterlegt werden:
+
+* Adresse des tatsächlich verwendeten Servers und Zugang zum Hosting
+* Admin-Passwort und zuständige Kontaktperson für technische Probleme
+* Speicherorte von Datenbank, Snapshots und externen Sicherungen
+* Vorgehen zum Neustart und zur Wiederherstellung beim tatsächlichen Hosting
+* Turniermodus, Teams, Gruppeneinteilung, Startzeiten und Felder
+
+Passwörter gehören nicht in dieses Dokument oder in Git. Ob das vorhandene
+Render-Deployment dauerhaften Speicher verwendet, ist noch nicht geprüft.
+Ohne diese Prüfung sind Daten nach Neustart oder Deployment möglicherweise
+verloren. Eine Vertretung sollte die Wiederherstellung vorab mit Testdaten
+üben.
+
+## Vorbereitungscheck
+
+1. Öffne die vereinbarte Serveradresse und prüfe auf der Startseite die
+   benötigten Admin- und Viewer-Seiten.
+2. Melde dich auf einer Admin-Seite mit dem vereinbarten Passwort an.
+   Nach einem Serverneustart oder spätestens nach acht Stunden ist eine neue
+   Anmeldung nötig.
+3. Öffne den Viewer auf einem zweiten Gerät. Gib testweise eine harmlose
+   Änderung ein und prüfe, ob sie dort erscheint. Verwende dafür vor dem
+   Turnier Testdaten und entferne diese nur nach Absprache.
+4. Prüfe, ob Uhrzeiten, Teams, Gruppen und Felder stimmen. Kontrolliere die
+   QR-Codes mit einem anderen Gerät.
+5. Erstelle vor größeren Änderungen einen Snapshot und eine externe Sicherung,
+   wie im Abschnitt zur Datensicherung beschrieben.
+
+Die öffentlichen Viewer benötigen kein Passwort. Die Admin-Adresse und das
+Passwort sind nur für berechtigte Personen bestimmt. Für den öffentlichen
+Betrieb muss HTTPS eingerichtet sein.
+
+## Turnier bedienen
+
+Wähle auf der Startseite den passenden Modus und dort die Admin-Seite. Die
+Viewer-Seite ist für Zuschauer gedacht.
+
+### 3v3
+
+1. Trage unter Teams jeweils sechs Teams für die Gruppen A, B und C ein.
+   Prüfe die Namen und das Jahrgangs-Label.
+2. Stelle unter Spiele im Zeitmanagement Startzeit, Spieldauer und Pause ein
+   und speichere sie. Starte die Gruppen A, B und C.
+3. Trage nach jedem Spiel den Sieger ein. Prüfe die drei Spiele, die für die
+   nächste Runde herangezogen werden, und wähle **Nächste Runde (oberste 3)**.
+   Für alle drei Spiele muss ein Sieger gesetzt sein.
+4. Sind alle drei Vorrunden in A, B und C abgeschlossen, wähle **Gruppen neu
+   zusammenstellen (nach 3 Runden)**. Kontrolliere die neuen Gruppen D, E und
+   F sowie deren Zeiten. Die Startzeit der Neuverteilung richtet sich nach der
+   Serveruhr und standardmäßig nach der Zeitzone `Europe/Berlin`.
+5. Trage die Sieger weiter ein und erzeuge die nächsten Runden bis zum Ende
+   der sechsten Runde. Kontrolliere nach Änderungen den Viewer.
+
+Bei einer falschen Siegerauswahl in der zuletzt gespielten Runde kann unter
+**Historie** die Gruppe geladen und korrigiert werden. Anschließend baut
+**Übernehmen & Haupt-View aktualisieren** den aktuellen Spielblock neu auf.
+Prüfe die Auswirkungen vor der nächsten Runde.
+
+Die Turnierdatei für 3v3 enthält Teamnamen, Gruppen und Einstellungen, aber
+keine vollständigen Spielstände oder Historie. Der Import fügt Teams hinzu und
+kann Einstellungen ändern. Er ist kein vollständiges Backup.
+
+### 5v5
+
+1. Lege unter Teams jeweils sechs Teams in Gruppe A und B an.
+2. Stelle Startzeit, Spieldauer und Pause ein und wähle **Spielplan (A+B)
+   erzeugen**. Prüfe Spielplan und Viewer.
+3. Trage die Sieger in der Spieleliste ein und prüfe die Anzeige auf dem
+   Viewer. Ein Zurücksetzen des Spielplans entfernt die vorhandenen Spiele.
+
+Der Teamexport enthält Teams und Zeitplaneinstellungen, aber keine Ergebnisse.
+Der Teamimport löscht zunächst die vorhandenen 5v5-Teams und legt sie neu an.
+Importiere daher nicht während eines laufenden Turniers ohne Sicherung und
+Absprache.
+
+### Festival
+
+Die Festivalgruppen 1 und 2 werden getrennt verwaltet.
+
+1. Öffne die Admin-Seite der gewünschten Festivalgruppe und trage die Teams
+   ein.
+2. Speichere Feldanzahl, Spieltyp, Spielzeiten und Jahrgang.
+3. Trage die Siege bei den Teams ein und wähle **Neu verteilen**. Kontrolliere
+   die Feldzuordnung im Viewer.
+
+Die Festival-Oberfläche verwaltet Feldzuordnung und Siegzahlen, aber keinen
+sichtbaren Spielplan mit einzelnen Ergebnissen.
+
+### Viewer und QR-Code
+
+In 3v3 und 5v5 kann im Admin-Bereich eine **Viewer-Basis** eingetragen
+werden, etwa die öffentlich erreichbare Serveradresse einschließlich
+`https://`. Ohne Eingabe wird eine fest hinterlegte Render-Adresse verwendet.
+Die Einstellung liegt im Browser und muss auf einem anderen Gerät erneut
+geprüft werden. Scanne den Code und vergewissere dich, dass der richtige
+Viewer erreichbar ist.
+
+Der lokale Entwicklungsserver unter `127.0.0.1` ist nur auf demselben Rechner
+erreichbar. Ein QR-Code mit dieser Adresse funktioniert auf einem anderen
+Gerät nicht.
+
+Die QR-Codes auf den Festival-Viewern enthalten derzeit fest hinterlegte
+Render-Adressen. Prüfe auch dort das Ziel; bei einer anderen Serveradresse
+muss es im Code angepasst werden.
+
+## Datensicherung und Wiederherstellung
+
+### Snapshot erstellen
+
+1. Öffne in der 3v3-Admin-Seite **Recovery & Snapshots**.
+2. Wähle **Snapshot jetzt erstellen** und kontrolliere die Erfolgsmeldung.
+3. Sichere zusätzlich die Datenbank und das Snapshot-Verzeichnis außerhalb
+   des Server-Dateisystems und außerhalb des Git-Checkouts.
+
+Ein Snapshot enthält Turnierdaten aus allen Modulen einschließlich Spielen,
+Historie und Einstellungen. Eine Wiederherstellung überschreibt diese Daten
+in allen Modulen mit dem Stand des Snapshots. Die Protokolle der
+Admin-Operationen und die Liste der Snapshot-Einträge sind nicht Teil dieses
+Turnierdaten-Snapshots.
+
+### Externe Sicherung
+
+Der Standard für `npm start` ist die Datei `tournament.db` im
+Arbeitsverzeichnis und das Verzeichnis `logs/snapshots`. Abweichende
+Speicherorte sind durch `DB_PATH` und `DATA_DIR` möglich. Der lokale
+Entwicklungsserver verwendet standardmäßig `.local`.
+
+Koordiniere eine kurze Betriebspause, beende den betreffenden Server und
+kopiere die Datenbankdatei sowie `logs` vollständig an einen sicheren,
+externen Ort. Sichere auch eventuell vorhandene SQLite-Journaldateien.
+Prüfe, dass die Kopien lesbar sind, und starte den Dienst wieder nach der
+Anleitung des Hostings. Kopiere eine Datenbank nicht während laufender
+Schreibvorgänge als vermeintlich konsistente Sicherung.
+
+Teste die Rücksicherung vor dem Turnier in einer getrennten Testumgebung.
+Snapshot-Einträge in der Datenbank verweisen auf Dateipfade. Bei einem
+Umzug muss auch die Erreichbarkeit dieser Pfade überprüft werden. Ein
+Snapshot auf demselben nicht dauerhaften Datenträger schützt nicht vor
+Verlust dieses Datenträgers.
+
+### Snapshot zurückspielen
+
+Wähle in **Recovery & Snapshots** den neuesten oder einen bestimmten Snapshot
+und bestätige die Wiederherstellung. Prüfe danach Teams, Spiele, Einstellungen
+und Viewer aller betroffenen Module. Beim Komplett-Reset werden die
+Snapshot-Einträge in der Datenbank gelöscht; vorhandene Snapshot-Dateien
+allein erscheinen danach nicht automatisch wieder in der Auswahl. Eine
+externe Sicherung von Datenbank und Dateien ist deshalb erforderlich.
+
+## Reset und Fehlerbehebung
+
+> [!WARNING]
+> Reset und Wiederherstellung verändern oder löschen Turnierdaten. Nur nach
+> Absprache und nach einer geprüften Sicherung ausführen.
+
+Unter `/config.html` gibt es separate Resets für 3v3, 5v5 und beide
+Festivalgruppen sowie einen Komplett-Reset. Die Bestätigung verlangt die
+Eingabe `RESET`. Der Komplett-Reset betrifft alle Module und entfernt auch
+die gespeicherten Snapshot-Einträge. Die Spielplan-Reset-Schaltflächen in
+den Admin-Seiten löschen ebenfalls bestehende Spieldaten.
+
+* Anmeldung fehlgeschlagen: Prüfe die gewählte Serveradresse und verwende das
+  für diesen Server gesetzte Passwort. Nach fünf Fehlversuchen kann die
+  Anmeldung für bis zu 15 Minuten gesperrt sein.
+* Viewer aktualisiert sich nicht: Prüfe die Netzwerkverbindung und die
+  Serveradresse, lade die Seite neu und kontrolliere die Änderung in der
+  Admin-Seite. Bei anhaltendem Fehler technische Betreuung kontaktieren.
+* Server nicht erreichbar: Prüfe Netzwerk und Hosting-Status. Starte den
+  richtigen Dienst nur nach dem vereinbarten Betriebsverfahren neu. Danach
+  Anmeldung und Datenbestand kontrollieren.
+* Daten fehlen: Keine neuen Testdaten anlegen und keinen Reset ausführen.
+  Informiere die technische Betreuung und prüfe die externe Sicherung.
+
+## Lokaler Testbetrieb
+
+Mit Node.js 18 oder neuer können die Abhängigkeiten installiert und ein
+getrennter Entwicklungsserver gestartet werden:
+
+```powershell
+npm ci
+npm run dev:local
+```
+
+Öffne <http://127.0.0.1:3001/>. Das lokale Standardpasswort lautet
+`lokal-nur-entwicklung` und darf nicht öffentlich verwendet werden. Die Daten
+liegen standardmäßig unter `.local` und sind getrennt von `npm start`.
+Mit `Ctrl+C` wird dieser im Terminal gestartete Server beendet. Prüfe vor
+`npm ci`, dass keine laufende Instanz auf die zu ersetzenden Abhängigkeiten
+angewiesen ist.
+
+Die folgenden Tests benötigen kein Produktionspasswort und verwenden eigene
+Testdaten:
+
+```powershell
+npm test
+npm run test:unit
+npm run test:integration
+```
+
+### Jest-Ergebnisse ansehen
+
+Die Ergebnisse erscheinen direkt im PowerShell-Fenster. `PASS` kennzeichnet
+eine erfolgreiche Testdatei, `FAIL` eine fehlgeschlagene. Am Ende zeigen
+`Test Suites` und `Tests` die Anzahl erfolgreicher und fehlgeschlagener
+Prüfungen. Bei Fehlern stehen die betroffenen Tests und Fehlermeldungen
+darüber. `npm test` führt Unit- und Integrationstests aus; die beiden
+anderen Befehle führen jeweils nur den benannten Teil aus.
+
+Jest erzeugt bei diesen Befehlen keinen HTML-Testbericht. Für eine
+gespeicherte Ergebnisdatei kannst du stattdessen aus dem Projektverzeichnis
+ausführen:
+
+```powershell
+node .\node_modules\jest\bin\jest.js --runInBand --json --outputFile=jest-results.json
+$results = Get-Content .\jest-results.json -Raw | ConvertFrom-Json
+$results | Select-Object success, numTotalTests, numPassedTests, numFailedTests
+$results.testResults | Select-Object name, status
+```
+
+Die JSON-Datei enthält auch Einzelheiten zu den Tests und Fehlern. Ein
+erneuter Aufruf mit demselben Namen überschreibt sie.
+
+### Browser-Testergebnisse ansehen
+
+Für Browser-Tests kann Chromium mit `npx playwright install chromium`
+installiert und anschließend `npm run test:e2e` gestartet werden. Falls der
+Download fehlschlägt, funktioniert ein vorhandener Edge-Browser:
+
+```powershell
+Remove-Item Env:\E2E_BASE_URL -ErrorAction SilentlyContinue
+$env:E2E_BROWSER_PATH = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
+npm run test:e2e
+Start-Process .\playwright-report\index.html
+```
+
+Passe den Edge-Pfad an, falls er auf deinem Rechner anders lautet. Die
+erste Zeile entfernt eine eventuell vorhandene Zielserver-Einstellung für
+das aktuelle PowerShell-Fenster. Die Tests starten dann einen eigenen Server
+auf Port 34853. Ist er belegt, setze beispielsweise
+`$env:E2E_PORT = '34854'`.
+
+Die Ergebnisse stehen im Terminal und im HTML-Bericht
+`playwright-report\index.html`. Der letzte Befehl öffnet den Bericht im
+Browser. Dort kannst du einzelne Tests und bei Fehlern weitere Details
+auswählen. Ein neuer Testlauf kann einen früheren Bericht überschreiben.
+Der Bericht enthält keine Jest-Coverage.
+
+> [!WARNING]
+> Die Browser-Tests löschen Daten auf ihrem Testserver. `E2E_BASE_URL` darf
+> niemals auf einen Server mit Turnierdaten zeigen. Verwende den automatisch
+> gestarteten Testserver.
+
+### Coverage erzeugen und ansehen
+
+Führe aus dem Projektverzeichnis Folgendes aus:
+
+```powershell
+node .\node_modules\jest\bin\jest.js --coverage --runInBand
+Start-Process .\coverage\lcov-report\index.html
+```
+
+Der erste Befehl führt Jest erneut aus und zeigt Testergebnisse sowie eine
+Coverage-Tabelle im Terminal. Der zweite öffnet
+`coverage\lcov-report\index.html` im Browser. Wähle dort eine Datei, um die
+Abdeckung ihrer Zeilen und Zweige anzusehen. Die Prozentwerte beziehen sich
+auf die von Jest instrumentierten Dateien. Nicht geladene Dateien, die
+Playwright-Abdeckung und nicht getestete Bedienabläufe sind dadurch nicht
+automatisch erfasst. Ein neuer Lauf kann einen früheren Bericht unter
+`coverage` überschreiben. Weitere technische Angaben stehen in der
+[README](./README.md).

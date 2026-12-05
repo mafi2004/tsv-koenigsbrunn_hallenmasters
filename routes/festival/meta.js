@@ -11,48 +11,45 @@ module.exports = (ioF) => {
   const router = express.Router();
 
   // Festival-Meta laden
-  function loadFestivalMeta() {
+  function loadFestivalMeta(mode) {
     return new Promise((resolve, reject) => {
       db.get(
-        `SELECT yearLabel FROM tournament_meta WHERE id=1`,
-        [],
+        `SELECT settings FROM festival_meta WHERE mode=?`,
+        [mode],
         (err, row) => {
           if (err) return reject(err);
 
-          let meta = {};
           try {
-            meta = row?.yearLabel ? JSON.parse(row.yearLabel) : {};
-          } catch {
-            meta = {};
+            resolve(row ? JSON.parse(row.settings) : {});
+          } catch (error) {
+            reject(error);
           }
-
-          if (!meta.festival) meta.festival = {};
-          if (!meta.festival.g1) meta.festival.g1 = {};
-          if (!meta.festival.g2) meta.festival.g2 = {};
-
-          resolve(meta);
         }
       );
     });
   }
 
   // Festival-Meta speichern
-  function saveFestivalMeta(meta) {
+  function saveFestivalMeta(mode, meta, otherMeta) {
     return new Promise((resolve, reject) => {
       const now = new Date().toISOString();
 
       db.run(
         `
-        INSERT INTO tournament_meta (id, yearLabel, updatedAt)
-        VALUES (1, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET
-          yearLabel = excluded.yearLabel,
+        INSERT INTO festival_meta (mode, settings, updatedAt)
+        VALUES (?, ?, ?)
+        ON CONFLICT(mode) DO UPDATE SET
+          settings = excluded.settings,
           updatedAt = excluded.updatedAt
         `,
-        [JSON.stringify(meta), now],
+        [mode, JSON.stringify(meta), now],
         (err2) => {
           if (err2) return reject(err2);
-          resolve({ ok: true, updatedAt: now, festival: meta.festival });
+          resolve({
+            ok: true,
+            updatedAt: now,
+            festival: mode === 'g1' ? { g1: meta, g2: otherMeta } : { g1: otherMeta, g2: meta }
+          });
         }
       );
     });
@@ -67,11 +64,11 @@ module.exports = (ioF) => {
   router.get('/meta', async (req, res) => {
     try {
       const mode = getMode(req);
-      const meta = await loadFestivalMeta();
+      const meta = await loadFestivalMeta(mode);
 
       res.json({
         ok: true,
-        festival: meta.festival[mode] || {}
+        festival: meta
       });
 
     } catch (err) {
@@ -118,18 +115,20 @@ module.exports = (ioF) => {
         return res.status(400).json({ error: 'Keine gültigen Meta-Daten' });
       }
 
-      const meta = await loadFestivalMeta();
-      meta.festival[mode] = {
-        ...meta.festival[mode],
+      const meta = {
+        ...await loadFestivalMeta(mode),
         ...newMeta
       };
 
-      const saved = await saveFestivalMeta(meta);
+      const otherMeta = await loadFestivalMeta(mode === 'g1' ? 'g2' : 'g1');
+      const saved = await saveFestivalMeta(mode, meta, otherMeta);
 
       try {
         await appendOp(db, `festival:${mode}:meta:update`, newMeta);
         await makeSnapshot(db);
-      } catch {}
+      } catch (error) {
+        console.error('Festival-Metadaten: Protokollierung fehlgeschlagen:', error);
+      }
 
       ioF.emit('festival:meta:updated', { mode, ...newMeta });
 

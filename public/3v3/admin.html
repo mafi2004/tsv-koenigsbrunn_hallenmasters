@@ -32,11 +32,12 @@ Die Seite kommuniziert über:
 
   <!-- Icons -->
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/Fussballwappen_logo.png">
-  <link rel="icon" href="/assets/favicon.ico">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
   <link rel="apple-touch-icon" href="/assets/Fussballwappen_logo.png">
 
   <!-- Externe Styles -->
   <link rel="stylesheet" href="/3v3/css/admin.css">
+  <link rel="stylesheet" href="/admin-auth.css">
 </head>
 
 <body>
@@ -44,7 +45,7 @@ Die Seite kommuniziert über:
 <!-- -------------------------------------------------------------------------
      PASSWORT-OVERLAY
      - Blockiert die Seite, bis das korrekte Passwort eingegeben wurde.
-     - Passwort wird in admin.js geprüft.
+     - Anmeldung erfolgt über den Server.
 --------------------------------------------------------------------------- -->
 <div id="pwOverlay">
   <div class="pwBox">
@@ -91,6 +92,7 @@ Die Seite kommuniziert über:
         <input id="qrBase" type="text" class="input" style="min-width:260px;" placeholder="192.168.0.25" />
         <button id="btnSaveQRBase" type="button" class="btn btn-primary">Speichern</button>
         <a id="viewerLink" class="viewerLink" target="_blank" rel="noopener">Viewer öffnen</a>
+        <a class="viewerLink" href="/config.html">Konfiguration</a>
       </div>
     </div>
 
@@ -343,11 +345,7 @@ Die Seite kommuniziert über:
 --------------------------------------------------------------------------- -->
 <script src="/socket.io/socket.io.js"></script>
 
-<!-- Passwort für Overlay -->
-<script>
-  window.ADMIN_PASSWORD = 'hm2026mf';
-</script>
-
+<script src="/admin-auth.js"></script>
 <!-- Admin-Logik -->
 <script src="/3v3/js/admin.js"></script>
 

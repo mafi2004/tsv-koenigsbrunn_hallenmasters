@@ -22,7 +22,7 @@ module.exports = function(io5) {
   /* -------------------------------------------------------------------------
      GET /api/minis5/matches
      Liefert alle 5v5-Matches inkl. Teamnamen.
-     Sortierung: plannedStart, field
+     Sortierung: Reihenfolge der generierten Spiele
   ------------------------------------------------------------------------- */
   router.get('/', (req, res) => {
     db.all(
@@ -33,7 +33,7 @@ module.exports = function(io5) {
        LEFT JOIN teams ta ON ta.id = m.teamA
        LEFT JOIN teams tb ON tb.id = m.teamB
        WHERE m.mode='5v5'
-       ORDER BY m.plannedStart, m.field`,
+       ORDER BY m.id`,
       (err, rows) => {
         if (err) return res.status(500).json({ error: err.message });
         res.json(rows);
@@ -70,75 +70,55 @@ module.exports = function(io5) {
      5) Neue Matches einfügen
      6) Live-Event senden
   ------------------------------------------------------------------------- */
-  router.post('/generate', (req, res) => {
+  router.post('/generate', async (req, res) => {
     const { timeHHMM, dur, brk } = req.body;
 
-    if (!timeHHMM || !dur || !brk) {
+    if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(timeHHMM || '') ||
+        dur == null || brk == null || !Number.isFinite(Number(dur)) ||
+        !Number.isFinite(Number(brk)) || Number(dur) <= 0 || Number(brk) < 0) {
       return res.status(400).json({ error: "Missing schedule parameters" });
     }
 
-    db.all(
-      `SELECT * FROM teams WHERE mode='5v5' ORDER BY groupName, id`,
-      (err, teams) => {
-        if (err) return res.status(500).json({ error: err.message });
+    const all = (sql) => new Promise((resolve, reject) =>
+      db.all(sql, (err, rows) => err ? reject(err) : resolve(rows)));
+    const run = (sql, params = []) => new Promise((resolve, reject) =>
+      db.run(sql, params, err => err ? reject(err) : resolve()));
+    try {
+      const teams = await all(`SELECT * FROM teams WHERE mode='5v5' ORDER BY groupName, id`);
+      const groupA = teams.filter(t => t.groupName === 'A').map(t => t.id);
+      const groupB = teams.filter(t => t.groupName === 'B').map(t => t.id);
 
-        const groupA = teams.filter(t => t.groupName === 'A').map(t => t.id);
-        const groupB = teams.filter(t => t.groupName === 'B').map(t => t.id);
+      if (groupA.length !== 6 || groupB.length !== 6) {
+        return res.status(400).json({
+          error: "Für 5v5 müssen beide Gruppen exakt 6 Teams enthalten."
+        });
+      }
 
-        if (groupA.length !== 6 || groupB.length !== 6) {
-          return res.status(400).json({
-            error: "Für 5v5 müssen beide Gruppen exakt 6 Teams enthalten."
-          });
-        }
+      const schedule = { timeHHMM, dur, brk };
+      const matches = generateScheduleForGroups(groupA, groupB, schedule);
 
-        const schedule = { timeHHMM, dur, brk };
-        const matches = generateScheduleForGroups(groupA, groupB, schedule);
-
-        // Alte Matches löschen
-        db.run(`DELETE FROM matches WHERE mode='5v5'`, (delErr) => {
-          if (delErr) return res.status(500).json({ error: delErr.message });
-
-          // Neue Matches einfügen
-          const stmt = db.prepare(`
+      await run('BEGIN IMMEDIATE');
+      try {
+        await run(`DELETE FROM matches WHERE mode='5v5'`);
+        for (const m of matches) {
+          await run(`
             INSERT INTO matches
             (teamA, teamB, groupName, round, field, scoreA, scoreB, winner, plannedStart, mode)
             VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL, ?, '5v5')
-          `);
-
-          let roundCounterA = 1;
-          let roundCounterB = 1;
-
-          matches.forEach(m => {
-            const round = m.groupName === 'A' ? roundCounterA : roundCounterB;
-
-            stmt.run(
-              m.teamA,
-              m.teamB,
-              m.groupName,
-              round,
-              m.field,
-              m.plannedStart
-            );
-
-            // Runde erhöhen, wenn 3 Spiele erreicht
-            if (m.groupName === 'A') {
-              if (matches.filter(x => x.groupName === 'A' && x.round === round).length === 3) {
-                roundCounterA++;
-              }
-            } else {
-              if (matches.filter(x => x.groupName === 'B' && x.round === round).length === 3) {
-                roundCounterB++;
-              }
-            }
-          });
-
-          stmt.finalize();
-
-          io5.emit('matches:updated');
-          res.json({ ok: true, inserted: matches.length });
-        });
+          `, [m.teamA, m.teamB, m.groupName, m.round, m.field, m.plannedStart]);
+        }
+        await run('COMMIT');
+      } catch (error) {
+        try { await run('ROLLBACK'); } catch (rollbackError) {
+          console.error('Rollback des 5v5-Spielplans fehlgeschlagen:', rollbackError);
+        }
+        throw error;
       }
-    );
+      io5.emit('matches:updated');
+      res.json({ ok: true, inserted: matches.length });
+    } catch (error) {
+      res.status(500).json({ error: error.message });
+    }
   });
 
   /* -------------------------------------------------------------------------

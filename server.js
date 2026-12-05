@@ -8,8 +8,14 @@ const http = require('http');
 const cors = require('cors');
 const bodyParser = require('body-parser');
 const path = require('path');
+const createAuth = require('./middleware/auth');
+const createOriginPolicy = require('./middleware/origin');
 
 const app = express();
+const trustProxy = process.env.TRUST_PROXY === '1';
+if (trustProxy) app.set('trust proxy', 1);
+const auth = createAuth(process.env.ADMIN_PASSWORD);
+const originAllowed = createOriginPolicy(trustProxy);
 const server = http.createServer(app);
 
 // -----------------------------------------------------------------------------
@@ -43,7 +49,10 @@ app.get('/festival/g2', (req, res) => res.redirect('/festival/g2/admin'));
 // -----------------------------------------------------------------------------
 // Socket.io einrichten
 // -----------------------------------------------------------------------------
-const io = require('socket.io')(server, { cors: { origin: '*' } });
+const io = require('socket.io')(server, {
+  cors: { origin: true, credentials: true },
+  allowRequest: (req, callback) => callback(null, originAllowed(req))
+});
 const io3 = io.of("/minis3");
 const io5 = io.of("/minis5");
 const ioF_g1 = io.of("/festival_g1");
@@ -96,14 +105,34 @@ io5.on("connection", socket => {
 // -----------------------------------------------------------------------------
 // Middleware
 // -----------------------------------------------------------------------------
-app.use(cors());
+app.use((req, res, next) => {
+  if (!originAllowed(req)) return res.status(403).json({ error: 'Herkunft nicht erlaubt.' });
+  next();
+});
+app.use(cors({ origin: true, credentials: true }));
 app.use(bodyParser.json());
+app.use('/api/auth', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+}, auth.router);
+app.use('/api', (req, res, next) => {
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) ||
+      /^\/(?:adminOps|history)(?:\/|$)/i.test(req.path)) {
+    return auth.requireAuth(req, res, next);
+  }
+  next();
+});
+app.use('/admin', auth.requireAuth);
 app.use(express.static(path.join(__dirname, 'public')));
 
 // -----------------------------------------------------------------------------
 // Datenbank laden
 // -----------------------------------------------------------------------------
 const db = require('./db');
+
+app.use((req, res, next) => {
+  db.ready.then(() => next(), next);
+});
 
 // -----------------------------------------------------------------------------
 // Routen importieren (3v3)
@@ -122,7 +151,6 @@ const qrRouter          = require('./routes/qr');
 // -----------------------------------------------------------------------------
 // Routen importieren (5v5)
 // -----------------------------------------------------------------------------
-const minis5Router        = require('./routes/minis5')(io5);
 const minis5TeamsRouter   = require('./routes/minis5/teams')(io5);
 const minis5MatchesRouter = require('./routes/minis5/matches')(io5);
 
@@ -151,7 +179,6 @@ app.use('/api/meta', metaRouter);
 app.use('/api/qr', qrRouter);
 
 // 5v5
-app.use('/api/minis5', minis5Router);
 app.use('/api/minis5/teams', minis5TeamsRouter);
 app.use('/api/minis5/matches', minis5MatchesRouter);
 
@@ -173,88 +200,102 @@ console.log("Namespaces:", io._nsps.keys());
 // RESET-ROUTES
 // -----------------------------------------------------------------------------
 
+const execSql = sql => new Promise((resolve, reject) =>
+  db.exec(sql, error => error ? reject(error) : resolve()));
+
+async function resetData(sql) {
+  await execSql('BEGIN IMMEDIATE');
+  try {
+    await execSql(sql);
+    await execSql('COMMIT');
+  } catch (error) {
+    try { await execSql('ROLLBACK'); } catch (rollbackError) {
+      console.error('Rollback des Resets fehlgeschlagen:', rollbackError);
+    }
+    throw error;
+  }
+}
+
 // --- Reset 3v3 ---
 app.post('/admin/reset-3v3', async (req, res) => {
   try {
-    await db.exec(`
+    await resetData(`
       DELETE FROM teams WHERE mode = '3v3';
       DELETE FROM matches WHERE mode = '3v3';
       DELETE FROM match_history WHERE mode = '3v3';
       DELETE FROM group_state;
-      VACUUM;
     `);
     io3.emit("reset-3v3");
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ success: false });
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 
 // --- Reset 5v5 ---
 app.post('/admin/reset-5v5', async (req, res) => {
   try {
-    await db.exec(`
+    await resetData(`
       DELETE FROM teams WHERE mode = '5v5';
       DELETE FROM matches WHERE mode = '5v5';
       DELETE FROM match_history WHERE mode = '5v5';
-      VACUUM;
     `);
     io5.emit("reset-5v5");
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ success: false });
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 
 // --- Reset Festival G1 ---
 app.post('/admin/reset-festival-g1', async (req, res) => {
   try {
-    await db.exec(`
+    await resetData(`
       DELETE FROM teams   WHERE mode = 'g1';
       DELETE FROM matches WHERE mode = 'g1';
       DELETE FROM match_history WHERE mode = 'g1';
-      VACUUM;
+      DELETE FROM festival_meta WHERE mode = 'g1';
     `);
     ioF_g1.emit("reset-festival-g1");
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ success: false });
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 
 // --- Reset Festival G2 ---
 app.post('/admin/reset-festival-g2', async (req, res) => {
   try {
-    await db.exec(`
+    await resetData(`
       DELETE FROM teams   WHERE mode = 'g2';
       DELETE FROM matches WHERE mode = 'g2';
       DELETE FROM match_history WHERE mode = 'g2';
-      VACUUM;
+      DELETE FROM festival_meta WHERE mode = 'g2';
     `);
     ioF_g2.emit("reset-festival-g2");
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ success: false });
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 
 // --- Komplett-Reset ---
 app.post('/admin/reset-all', async (req, res) => {
   try {
-    await db.exec(`
+    await resetData(`
       DELETE FROM teams;
       DELETE FROM matches;
       DELETE FROM match_history;
       DELETE FROM group_state;
       DELETE FROM admin_ops;
       DELETE FROM admin_snapshots;
+      DELETE FROM festival_meta;
       UPDATE tournament_meta SET 
         yearLabel = NULL,
         timeHHMM = NULL,
         dur = NULL,
         brk = NULL,
         updatedAt = datetime('now');
-      VACUUM;
     `);
     io3.emit("reset-all");
     io5.emit("reset-all");
@@ -262,7 +303,7 @@ app.post('/admin/reset-all', async (req, res) => {
     ioF_g2.emit("reset-all");
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ success: false });
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 
@@ -271,9 +312,14 @@ app.post('/admin/reset-all', async (req, res) => {
 // -----------------------------------------------------------------------------
 if (require.main === module) {
   const PORT = process.env.PORT || 3001;
-  server.listen(PORT, () => {
-    console.log(`Backend läuft auf Port ${PORT}`);
+  db.ready.then(() => {
+    server.listen(PORT, () => {
+      console.log(`Backend läuft auf Port ${PORT}`);
+    });
+  }).catch((err) => {
+    console.error('Datenbankinitialisierung fehlgeschlagen:', err);
+    process.exitCode = 1;
   });
 }
 
-module.exports = app;
+module.exports = { app, server, io };

@@ -1,141 +1,69 @@
-# 3. Königsbrunner Mini‑Fußball Hallenmasters  
-**Turnierverwaltung & Live‑Viewer für 3v3 und 5v5**
-
-Dieses Repository enthält das komplette Web‑System für das  
-**3. Königsbrunner Mini‑Fußball Hallenmasters** – bestehend aus:
-
-- einem **Admin‑Panel** (Teams, Spielplan, Zeitmanagement)
-- einem **Live‑Viewer** (Tiles, Spielplan, Teams, Hallenlayout, Regeln)
-- einer **REST‑API** für Teams & Matches
-- einem **Socket.IO‑System** für Live‑Updates
-- getrennten Modulen für **3v3** und **5v5**
-- Export/Import‑Funktionen
-- QR‑Code‑Integration für Zuschauer
-
-Das System ist vollständig mobiloptimiert und für Live‑Betrieb in der Halle ausgelegt.
-
+---
+title: Königsbrunner Mini-Fußball Hallenmasters
+description: Turnierverwaltung und Live-Viewer für das Hallenmasters
 ---
 
-## 🚀 Features
+## Turnierverwaltung und Live-Viewer
 
-### **Admin‑Panel**
-- Passwortgeschützt (lokal via `admin_password.js`)
-- Teams verwalten (Hinzufügen, Löschen, Import/Export)
-- Spielplan generieren (Startzeit, Spieldauer, Pausen)
-- Ergebnisse setzen (Sieger A/B oder Reset)
-- Live‑Statistiken (Zuschauer online, Gesamtbesucher)
-- QR‑Code‑Generator für Viewer‑Link
-- Sofortige Live‑Synchronisation über Socket.IO
+Das System verwaltet 3v3- und 5v5-Turniere sowie die Festivalgruppen 1 und 2.
+Für jedes Modul gibt es eine Admin- und eine öffentliche Viewer-Seite.
+Änderungen werden über Socket.IO an die Viewer übertragen. Die Admin-Seiten
+bieten Teamverwaltung und modulabhängige Spiel- oder Feldeinstellungen.
 
-### **Viewer**
-- **Tiles‑Ansicht** (Spielfeldbelegung, 2 Felder)
-- **Spielplan‑Tabelle**
-- **Teams‑Übersicht**
-- **Hallenlayout** mit Team‑Overlays
-- **Regelübersicht**
-- **Mirror‑Mode** (Ansicht spiegeln)
-- Live‑Updates ohne Reload
-- Mobile‑optimiert
+Für die Turniervertretung gibt es eine [Betriebsanleitung](./HowTo.md).
+Der [Architekturentwurf](./architecture.md) beschreibt Komponenten,
+Datenflüsse und offene Betriebsfragen.
 
----
+## Projektstruktur
 
-## 📁 Projektstruktur
+* `public/3v3/`, `public/5v5/`, `public/festival/`: Admin- und Viewer-Oberflächen
+* `public/config.html`: Reset der einzelnen Module oder des Gesamtsystems
+* `routes/`: Express-Routen für die Module und gemeinsame Funktionen
+* `middleware/`: Anmeldung und Herkunftsprüfung
+* `db.js`, `utils/`: SQLite-Datenbank, Zeitfunktionen und Wiederherstellung
+* `scripts/`, `tests/`: lokaler Testserver, Beispieldaten und Tests
+* `server.js`: Server, Socket.IO-Namespaces und Reset-Routen
 
-public/\
-├── 3v3/\
-│    ├── admin.html\
-│    ├── viewer.html\
-│    ├── minis3_admin.js\
-│    ├── minis3_viewer.js\
-│    └── minis3_styles.css\
-├── 5v5/\
-│    ├── admin.html\
-│    ├── viewer.html\
-│    ├── minis5_admin.js\
-│    ├── minis5_viewer.js\
-│    └── minis5_styles.css\
-├── assets/\
-│    ├── Fussballwappen_logo.png\
-│    ├── bg_hallenmasters_Gym2.jpg\
-│    ├── bg_hallenmasters_Gym2_mirrored.jpg\
-│    ├── regeln.jpg\
-│    └── save_the_date.jpg\
-├── api/\
-│    └── minis5 (Express‑API)\
-└── socket.io/\
+## API und Live-Updates
 
+Viewer-Daten sind ohne Anmeldung lesbar. Änderungen, Reset, Historie und
+Recovery erfordern eine Admin-Sitzung.
 
----
+| Bereich | Routen oder Namespace |
+|---|---|
+| Anmeldung | `/api/auth/login`, `/api/auth/logout`, `/api/auth/me` |
+| 3v3 | `/api/teams`, `/api/matches`, `/api/results`, `/api/funino`, `/api/schedule`, `/api/meta` |
+| 5v5 | `/api/minis5/teams`, `/api/minis5/matches` |
+| Festival | `/api/festival/g1/teams`, `/api/festival/g1/meta`, `/api/festival/g1/redistribute`; entsprechend für `g2` |
+| Recovery und Historie | `/api/adminOps`, `/api/history` |
+| Reset | `/admin/reset-3v3`, `/admin/reset-5v5`, `/admin/reset-festival-g1`, `/admin/reset-festival-g2`, `/admin/reset-all` |
+| QR-Code | `/api/qr?text=...&size=200` |
 
-## 🔌 Backend‑API (Kurzüberblick)
-
-### **Teams**
-
-GET    /api/minis5/teams\
-POST   /api/minis5/teams\
-DELETE /api/minis5/teams\
-DELETE /api/minis5/teams/:id\
-
-### **Matches**
-
-GET    /api/minis5/matches\
-DELETE /api/minis5/matches\
-POST   /api/minis5/matches/generate\
-POST   /api/minis5/matches/updateResult\
-
-### **QR‑Code**
-
-GET /api/qr?text=...&size=128
-
-
----
-
-## 🔄 Live‑Updates (Socket.IO)
-
-Der Viewer und das Admin‑Panel reagieren auf folgende Events:
-
-| Event              | Bedeutung |
-|-------------------|-----------|
-| `matches:updated` | Spielplan geändert |
-| `winner:updated`  | Ergebnis geändert |
-| `teams:updated`   | Teams geändert |
-| `viewerCount5`    | Zuschauerzahl aktualisiert |
-| `reset-5v5`       | Viewer/Admin neu laden |
-| `reset-all`       | Gesamtsystem neu laden |
-
----
-
-## 📦 Export / Import
-
-### **Export**
-Erzeugt eine Datei:
-
-teams_export.json
-
-
-mit:
-
-- Teams
-- Gruppen
-- Zeitplan‑Einstellungen
-- Export‑Zeitstempel
-
-### **Import**
-- Löscht alle Teams
-- Übernimmt Zeitplan‑Einstellungen
-- Fügt Teams neu ein
-
----
+Socket.IO verwendet die Namespaces `/minis3`, `/minis5`, `/festival_g1` und
+`/festival_g2`. Beispiele für Ereignisse sind `results:updated` und
+`round:advanced` für 3v3, `matches:updated` für 5v5 sowie
+`festival:teams:updated` und `festival:meta:updated` für Festivalgruppen.
+Reset-Ereignisse aktualisieren die betroffenen Oberflächen.
 
 ## 🔐 Passwortschutz
 
-Das Admin‑Panel ist durch ein Overlay geschützt.  
-Das Passwort wird in:
+Der Server verlangt `ADMIN_PASSWORD` als Umgebungsvariable. Admin-Seiten
+melden sich beim Server an; schreibende API-Aufrufe, Historie und Recovery
+erfordern eine Sitzung. Das Cookie ist `HttpOnly`, `SameSite=Lax` und bei
+HTTPS `Secure`. Eine Sitzung gilt maximal acht Stunden und endet auch bei
+einem Serverneustart.
 
-public/admin_password.js
+Für den öffentlichen Betrieb muss HTTPS eingerichtet sein. Hinter einem
+vertrauenswürdigen Reverse-Proxy setzt `TRUST_PROXY=1` die Proxy-Erkennung.
+Standardmäßig sind Anfragen und Socket-Verbindungen nur von derselben
+Herkunft zugelassen. Zusätzliche vertrauenswürdige Herkünfte können als
+kommagetrennte vollständige URLs in `ALLOWED_ORIGINS` angegeben werden.
+Sitzungen werden im Serverprozess gehalten und sind nicht zwischen mehreren
+Instanzen geteilt.
 
-
-gesetzt und lokal im Browser gespeichert.
+Das frühere Passwort war öffentlich. Setze im Deployment ein neues,
+eindeutiges `ADMIN_PASSWORD` und starte den Dienst neu. Bewahre das Passwort
+außerhalb des Repositorys auf.
 
 ---
 
@@ -151,46 +79,148 @@ Der Viewer kann per Checkbox die Ansicht spiegeln:
 
 ## 📱 Responsive Design
 
-- Mobile‑optimierte Schriftgrößen
-- Tiles und Tabellen passen sich dynamisch an
-- Hallenlayout skaliert sauber auf Smartphones
+Die Oberflächen enthalten Regeln für unterschiedliche Bildschirmgrößen.
+Eine vollständige Prüfung auf Smartphones, Tastaturbedienbarkeit und
+Barrierefreiheit steht noch aus.
 
 ---
 
-## 🛠 Entwicklung
+## 🛠 Lokale Entwicklung und Tests
 
-### Starten (lokal)
+Node.js 18 oder neuer ist erforderlich. Installiere die Abhängigkeiten und
+starte den lokalen Server:
 
-npm install
-npm start
+```powershell
+npm ci
+npm run dev:local
+```
 
+Der Server ist nur unter `127.0.0.1:3001` erreichbar und speichert Datenbank
+und Snapshots unter `.local/`. `PORT` und `DATA_DIR` können über
+Umgebungsvariablen geändert werden. `DB_PATH` überschreibt den Datenbankpfad;
+beim lokalen Server muss dieser innerhalb von `DATA_DIR` liegen und darf nicht
+die Datenbank `tournament.db` im Projektverzeichnis sein.
+Beende den Server mit `Ctrl+C`.
 
-### Ordner für statische Dateien
+Für die lokale Anmeldung gilt standardmäßig `lokal-nur-entwicklung`. Dieser
+Wert ist kein Produktionspasswort. Ein eigenes `ADMIN_PASSWORD` kann vor dem
+Start als Umgebungsvariable gesetzt werden; dieselbe Variable muss dann auch
+beim Seed-Befehl gesetzt sein.
 
-public/
+In einem zweiten Terminal können Beispieldaten angelegt werden:
 
+```powershell
+npm run seed
+```
 
-### API & Socket.IO laufen unter:
+Der Befehl funktioniert nur mit dem lokalen Entwicklungsserver und nur, wenn
+alle Teamlisten leer sind. Bei einem Fehler können bereits angelegte Teams
+erhalten bleiben. Ist `PORT` gesetzt, muss er in beiden Terminals gleich sein.
 
-/api/minis5
-/minis5 (Socket Namespace)
+Öffne <http://127.0.0.1:3001/> und wähle 3v3, 5v5 oder eine Festivalgruppe.
 
+Im 3v3-Modus spielt jedes Team drei Runden in A, B oder C. Nach der
+Neuverteilung spielt es drei weitere Runden in D, E oder F. Die Startzeit der
+Neuverteilung verwendet standardmäßig `Europe/Berlin`; mit
+`TOURNAMENT_TIME_ZONE` kann eine andere IANA-Zeitzone gesetzt werden.
 
----
+```powershell
+npm test
+npm run test:unit
+npm run test:integration
+```
 
-## 🧪 Lokale Entwicklung (Empfohlen)
+Die Tests verwenden temporäre Datenbanken und starten ihren eigenen Server.
+Für die Browser-Tests installierst du Chromium und startest die Tests:
 
-- Lokalen Webserver starten (`npm start`)
-- Index öffnen:
-  - `http://localhost:3001/index.html`
-- Admin öffnen:
-  - `http://localhost/5v5/admin.html`
-  - `http://localhost/3v3/admin.html`
-- Viewer öffnen:
-  - `http://localhost:3001/5v5/viewer.html`
-  - `http://localhost:3001/3v3/viewer.html`
-- Socket‑Events werden automatisch verbunden
+```powershell
+npx playwright install chromium
+npm run test:e2e
+```
 
+Die End-to-End-Tests starten einen eigenen Server auf Port 34853 mit einer
+temporären Datenbank. Ist der Port belegt, schlägt der Start fehl; mit
+`E2E_PORT` kannst du einen anderen Port wählen. Ein bereits installierter
+Chromium-Browser kann über `E2E_BROWSER_PATH` verwendet werden.
+Falls der Chromium-Download scheitert, kannst du unter Windows beispielsweise
+das installierte Edge verwenden:
+
+```powershell
+$env:E2E_BROWSER_PATH = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
+npm run test:e2e
+```
+
+> [!WARNING]
+> Die Tests löschen vor jedem Szenario die Daten des Testservers. Verwende
+> niemals einen Server mit Turnierdaten oder eine öffentliche Instanz.
+
+Für einen separat gestarteten lokalen Entwicklungsserver kannst du
+`E2E_BASE_URL` auf dessen Origin setzen. Setze außerdem
+`E2E_ALLOW_DESTRUCTIVE=1` und `E2E_ADMIN_PASSWORD` auf das Passwort dieses
+Testservers. Nur lokale HTTP-Adressen sind erlaubt. Ohne diese ausdrückliche
+Freigabe laufen keine Tests gegen einen bereits gestarteten Server.
+Der HTML-Bericht liegt nach dem Testlauf unter `playwright-report/`.
+Mit `Start-Process .\playwright-report\index.html` öffnest du ihn unter
+PowerShell. Ein neuer Lauf kann einen vorhandenen Bericht überschreiben.
+
+Für einen separaten Jest-Coverage-Bericht:
+
+```powershell
+node .\node_modules\jest\bin\jest.js --coverage --runInBand
+Start-Process .\coverage\lcov-report\index.html
+```
+
+Der Bericht erfasst die von Jest instrumentierten Dateien, nicht die
+Playwright-Abdeckung oder automatisch alle Projektdateien. Ein neuer Lauf
+kann den vorhandenen Bericht unter `coverage/` überschreiben.
+
+`npm start` benötigt `ADMIN_PASSWORD` und verwendet weiterhin standardmäßig
+`./tournament.db` und `logs/`.
+Mit `DB_PATH` und `DATA_DIR` lassen sich diese Speicherorte überschreiben.
+SQLite verwendet bei der Installation standardmäßig ein vorgefertigtes Binary.
+Für einen Quelltext-Build kann `SQLITE_FROM_SOURCE=1` gesetzt werden; dazu sind
+die erforderlichen Compiler und Python-Werkzeuge nötig.
+
+## Deployment und Datenhaltung
+
+| Variable | Funktion |
+|---|---|
+| `ADMIN_PASSWORD` | Erforderliches Admin-Passwort für `npm start` |
+| `PORT` | Server-Port, standardmäßig `3001` |
+| `DB_PATH` | Pfad zur SQLite-Datei, standardmäßig `./tournament.db` |
+| `DATA_DIR` | Basis für `logs/` und Snapshots, standardmäßig das Arbeitsverzeichnis |
+| `TOURNAMENT_TIME_ZONE` | Zeitzone für die 3v3-Neuverteilung, standardmäßig `Europe/Berlin` |
+| `TRUST_PROXY` | Bei `1` wird ein vertrauenswürdiger Reverse-Proxy berücksichtigt |
+| `ALLOWED_ORIGINS` | Kommagetrennte zusätzlich erlaubte vollständige Origins |
+| `SQLITE_FROM_SOURCE` | Bei `1` SQLite bei der Installation aus dem Quelltext bauen |
+
+Die Datenbank und Snapshots sind nicht mehr Teil der aktuellen Git-Version.
+Ein neuer Checkout ohne vorhandene Datenbank startet mit leerem Datenbestand.
+Bereits lokal vorhandene Dateien bleiben beim Entfernen aus Git erhalten.
+Ältere Git-Commits können weiterhin Kopien enthalten.
+
+> [!WARNING]
+> Der dauerhafte Speicher der Render-Instanz ist noch nicht geprüft. Ohne
+> dauerhaften Datenträger können Datenbank und Snapshots bei Neustart oder
+> Neu-Deployment verloren gehen. Ein Git-Update kann bisher versionierte
+> Datenbank- und Snapshot-Dateien im Ziel-Checkout entfernen. Sichere sie vor
+> dem Update außerhalb des Checkouts und richte dauerhaften Speicher ein.
+
+Vor einem Deployment:
+
+1. Im Render-Dashboard prüfen, ob ein dauerhafter Datenträger eingebunden ist.
+   `DB_PATH` und `DATA_DIR` müssen auf geeignete Speicherorte dort zeigen.
+2. Vorhandene Turnierdaten und Snapshots sichern und einen Wiederherstellungstest
+   durchführen. Daten nicht durch eine leere neue Datenbank ersetzen.
+3. Ein neues `ADMIN_PASSWORD` und HTTPS konfigurieren. Hinter einem
+   vertrauenswürdigen Reverse-Proxy bei Bedarf `TRUST_PROXY=1` setzen.
+4. Zeitzone und SQLite-Installation in der tatsächlichen Umgebung prüfen.
+   Ein Quelltext-Build ist nur bei Bedarf zu aktivieren.
+5. Nach einem Neustart kontrollieren, dass die Daten erhalten bleiben und die
+   Anmeldung funktioniert.
+
+Die öffentlichen Viewer benötigen keine Anmeldung. Admin-Sitzungen werden bei
+einem Serverneustart ungültig.
 
 ---
 

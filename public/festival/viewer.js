@@ -28,12 +28,16 @@ async function load() {
     const card = document.createElement("div");
     card.className = "fieldCard";
 
-    card.innerHTML = `
-      <div class="fieldTitle">Feld ${field}</div>
-      ${fields[field].map(t => `
-        <div class="teamRow">${t.name}</div>
-      `).join("")}
-    `;
+    const title = document.createElement("div");
+    title.className = "fieldTitle";
+    title.textContent = `Feld ${field}`;
+    card.appendChild(title);
+    fields[field].forEach(t => {
+      const row = document.createElement("div");
+      row.className = "teamRow";
+      row.textContent = t.name;
+      card.appendChild(row);
+    });
 
     container.appendChild(card);
   });
@@ -97,7 +101,7 @@ function generateQrCode() {
   }
 
   const encoded = encodeURIComponent(url);
-  img.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encoded}`;
+  img.src = `/api/qr?size=200&text=${encoded}`;
 }
 
 async function loadAgeGroup() {
@@ -116,6 +120,8 @@ async function loadAgeGroup() {
 // LIVE-EVENTS
 // -------------------------------------------------------------
 socket.on("festival:teams:updated", load);
+socket.on(`reset-festival-${mode}`, () => location.reload());
+socket.on("reset-all", () => location.reload());
 socket.on("festival:meta:updated", () => {
   loadGameType();
   loadGameInfo();

@@ -3,46 +3,10 @@
      Admin-Konfigurationsseite für das Hallenmasters-System.
 
      Hauptaufgaben:
-     - Clientseitiger Passwortschutz (sessionStorage)
-     - Reset-Aktionen für 3v3, 5v5 und Komplett-Reset
+     - Serverseitige Anmeldung
+     - Reset-Aktionen für 3v3, 5v5, Festival und Komplett-Reset
      - Übersichtliche Karten-UI im Dark-Theme
      ----------------------------------------------------------------------------- -->
-
-<!-- ---------------------------------------------------------------------------
-     CLIENTSEITIGER LOGIN
-     - Passwort wird einmal abgefragt
-     - In sessionStorage gespeichert
-     - Bei falschem Passwort → Redirect zum Viewer
---------------------------------------------------------------------------- -->
-<script>
-  const PW = "hm2026mf";
-
-  const entered = sessionStorage.getItem("cfgAuth") 
-               || prompt("Passwort für die Konfiguration:");
-
-  if (entered !== PW) {
-    alert("Falsches Passwort.");
-    window.location.href = "/"; // zurück zum Viewer
-  } else {
-    sessionStorage.setItem("cfgAuth", PW);
-  }
-</script>
-
-<!-- Logout-Funktion -->
-<script>
-  function logoutConfig() {
-    sessionStorage.removeItem("cfgAuth");
-    alert("Du wurdest ausgeloggt.");
-    window.location.href = "/"; // zurück zum Viewer
-  }
-</script>
-
-<!-- Schutz: Falls jemand die Seite ohne gültige Session lädt -->
-<script>
-  if (!sessionStorage.getItem("cfgAuth")) {
-    window.location.href = "/";
-  }
-</script>
 
 <!doctype html>
 <html lang="de">
@@ -50,16 +14,12 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Konfiguration – Hallenmasters</title>
+  <link rel="stylesheet" href="/admin-auth.css">
 
   <!-- Icons -->
   <link rel="icon" type="image/png" href="/assets/Fussballwappen_logo.png">
-  <link rel="icon" href="/assets/favicon.ico">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
   <link rel="apple-touch-icon" href="/assets/Fussballwappen_logo.png">
-
-  <!-- Logout-Button -->
-  <button onclick="logoutConfig()" class="btn btn-danger">
-    Logout
-  </button>
 
   <!-- -------------------------------------------------------------------------
        STYLES: Dark-Theme + Karten-Layout
@@ -149,6 +109,12 @@
       background: rgba(22, 163, 74, 0.15);
     }
 
+    .resetFestival {
+      border-color: #9333ea;
+      background: rgba(147, 51, 234, 0.15);
+      width: 100%;
+    }
+
     .resetAll {
       border-color: #dc2626;
       background: rgba(220, 38, 38, 0.15);
@@ -201,6 +167,16 @@
         <p>Löscht alle Daten des 5vs5‑Moduls</p>
       </div>
 
+      <button type="button" class="card resetFestival" id="reset-festival-g1" onclick="resetModule('festival-g1')">
+        <h3>Festival Gruppe 1 zurücksetzen</h3>
+        <p>Löscht die Daten der Festival-Gruppe 1</p>
+      </button>
+
+      <button type="button" class="card resetFestival" id="reset-festival-g2" onclick="resetModule('festival-g2')">
+        <h3>Festival Gruppe 2 zurücksetzen</h3>
+        <p>Löscht die Daten der Festival-Gruppe 2</p>
+      </button>
+
       <div class="card resetAll" onclick="resetModule('all')">
         <h3>Komplett‑Reset</h3>
         <p>Setzt das gesamte System zurück</p>
@@ -217,6 +193,7 @@
        - Fragt Sicherheitsbestätigung ab
        - Ruft passende Backend-Route auf
   ------------------------------------------------------------------------- -->
+  <script src="/admin-auth.js"></script>
   <script>
     async function resetModule(type) {
       const confirmText = prompt("Zum Bestätigen 'RESET' eingeben:");
@@ -226,12 +203,14 @@
         return;
       }
 
-      const res = await fetch(`/admin/reset-${type}`, {
-        method: "POST"
-      });
-
-      const data = await res.json();
-      alert(data.message || "Reset ausgeführt");
+      try {
+        const res = await fetch(`/admin/reset-${type}`, { method: "POST" });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.error || "Reset fehlgeschlagen");
+        alert(data.message || "Reset ausgeführt");
+      } catch (error) {
+        alert(`Reset fehlgeschlagen: ${error.message}`);
+      }
     }
   </script>
 

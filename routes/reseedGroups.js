@@ -1,11 +1,11 @@
 // server/routes/reseedGroups.js
 // -----------------------------------------------------------------------------
-// Diese Datei steuert den kompletten Reseed-Prozess nach Runde 4.
+// Diese Datei steuert den Reseed-Prozess nach Runde 3.
 //
 // Hauptaufgaben:
 // - Teams aus A/B/C laden
-// - Prüfen, ob alle Gruppen Runde 4 erreicht haben
-// - Neue Gruppenzuordnung für D/E/F anhand der Felder der Runde 4
+// - Prüfen, ob alle Gruppen Runde 3 abgeschlossen haben
+// - Neue Gruppenzuordnung für D/E/F anhand der Ergebnisse der Runde 3
 // - Teams in DB auf neue Gruppen setzen
 // - Alle alten Matches löschen
 // - Neue Matches für D/E/F erzeugen (blockweise, 3 Felder pro Gruppe)
@@ -20,6 +20,7 @@
 const express = require('express');
 const router = express.Router();
 const { appendOp, makeSnapshot } = require('../utils/recovery');
+const { addMinutesHHMM, timeInZone } = require('../utils/time');
 
 /* -------------------------- SQLite Promise-Wrapper -------------------------- */
 // all(db, sql, params) → mehrere Zeilen
@@ -61,6 +62,8 @@ async function getMatchesByGroup(dbHandle, g) {
             round,
             field,
             winner,
+            scoreA,
+            scoreB,
             plannedStart
      FROM matches
      WHERE UPPER(groupName) = UPPER(?) AND mode='3v3'`,
@@ -96,20 +99,6 @@ function hhmmToMin(hhmm) {
   return h * 60 + m;
 }
 
-// Minuten → HH:MM
-function minToHHMM(total) {
-  const h = Math.floor(total / 60) % 24;
-  const m = total % 60;
-  return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
-}
-
-// HH:MM + Minuten
-function addMinutesHHMM(hhmm, plus) {
-  const base = hhmmToMin(hhmm);
-  if (!Number.isFinite(base)) return null;
-  return minToHHMM(base + Number(plus));
-}
-
 /* ------------------------------ Paarbildung ------------------------------- */
 // Wandelt Team-IDs in 2er-Paare um
 function makePairs(teamIds) {
@@ -142,20 +131,12 @@ function minPlannedHHMMAcrossABC(matchesByG) {
 
 /* ----------------------- BLOCKWEISE Einfügen (D/E/F) ---------------------- */
 // Erzeugt die neuen Matches für D/E/F blockweise (3 Felder pro Gruppe)
-async function insertMatchesBlockwise(sqliteDb, pairsD, pairsE, pairsF, roundNumber, schedule, lastPlannedHHMM) {
+async function insertMatchesBlockwise(sqliteDb, pairsD, pairsE, pairsF, roundNumber, schedule) {
   const dur = schedule && Number(schedule.dur);
   const brk = schedule && Number(schedule.brk);
-  const slotMin = (dur && brk) ? (dur + brk) : null;
+  const slotMin = dur + brk;
 
-  // NEU: Startzeit = aktuelle Uhrzeit + 3 Minuten
-  const now = new Date();
-  now.setMinutes(now.getMinutes() + 3);
-
-  const hh = String(now.getHours()).padStart(2, '0');
-  const mm = String(now.getMinutes()).padStart(2, '0');
-
-  // Erste Spielzeit nach Reseed
-  let currentHHMM = `${hh}:${mm}`;
+  let currentHHMM = timeInZone(new Date(Date.now() + 3 * 60 * 1000));
 
   let iD = 0, iE = 0, iF = 0;
   const hasLeft = () => (iD < pairsD.length) || (iE < pairsE.length) || (iF < pairsF.length);
@@ -210,6 +191,11 @@ module.exports = (sqliteDb, io3) => {
   router.post('/reseedGroups', async (req, res) => {
     try {
       const schedule = req.body?.schedule ?? null;
+      if (!schedule || schedule.dur == null || schedule.brk == null ||
+          !Number.isFinite(Number(schedule.dur)) || Number(schedule.dur) <= 0 ||
+          !Number.isFinite(Number(schedule.brk)) || Number(schedule.brk) < 0) {
+        return res.status(400).json({ ok: false, msg: 'Ungültige Dauer oder Pause.' });
+      }
 
       const groupsABC = ['A', 'B', 'C'];
       const matchesByG = {};
@@ -220,47 +206,49 @@ module.exports = (sqliteDb, io3) => {
         teamsByG[g] = await getTeamsByGroup(sqliteDb, g);
         matchesByG[g] = await getMatchesByGroup(sqliteDb, g);
       }
-
-      // Prüfen, ob alle Gruppen Runde 4 erreicht haben
-      const okAll = groupsABC.every((g) =>
-        (matchesByG[g] || []).some(m => Number(m.round) >= 4)
-      );
-
-      if (!okAll) {
-        return res.status(400).json({ ok:false, msg:'Nicht alle Gruppen haben Runde 4 erreicht.' });
+      const otherTeams = await all(sqliteDb, `SELECT id FROM teams
+        WHERE mode='3v3' AND (groupName IS NULL OR UPPER(TRIM(groupName)) NOT IN ('A', 'B', 'C'))`);
+      const otherMatches = await all(sqliteDb, `SELECT id FROM matches
+        WHERE mode='3v3' AND (groupName IS NULL OR UPPER(TRIM(groupName)) NOT IN ('A', 'B', 'C'))`);
+      if (otherTeams.length || otherMatches.length) {
+        return res.status(400).json({ ok: false, msg: 'Andere 3v3-Gruppen müssen vor der Neuverteilung entfernt werden.' });
       }
 
       const bucketD = [], bucketE = [], bucketF = [];
 
-      // -------------------------
-      // NEUE SETZLOGIK (Runde 4)
-      // -------------------------
       for (const g of groupsABC) {
         const teams = teamsByG[g] || [];
-        const matches = matchesByG[g] || [];
-
-        const r4 = matches.filter(m => Number(m.round) === 4);
-
-        for (const m of r4) {
-          const t1 = teams.find(t => t.id === Number(m.teamA_id));
-          const t2 = teams.find(t => t.id === Number(m.teamB_id));
-
-          if (!t1 || !t2) continue;
-
-          if (m.field === 1) {
-            bucketD.push(t1, t2);
-          } else if (m.field === 2) {
-            bucketE.push(t1, t2);
-          } else if (m.field === 3) {
-            bucketF.push(t1, t2);
-          }
+        const matches = (matchesByG[g] || []).slice().sort((a, b) => a.field - b.field);
+        const ids = new Set(teams.map(t => t.id));
+        if (teams.length !== 6 || matches.length !== 3 ||
+            matches.some((m, index) => Number(m.round) !== 3 || Number(m.field) !== index + 1 ||
+              !ids.has(m.teamA_id) || !ids.has(m.teamB_id) ||
+              ![m.teamA_id, m.teamB_id].includes(m.winner)) ||
+            new Set(matches.flatMap(m => [m.teamA_id, m.teamB_id])).size !== 6) {
+          return res.status(400).json({ ok: false, msg: `Gruppe ${g} muss Runde 3 vollständig abgeschlossen haben.` });
         }
+        const winners = matches.map(m => m.winner);
+        const losers = matches.map(m => m.winner === m.teamA_id ? m.teamB_id : m.teamA_id);
+        const byId = id => teams.find(team => team.id === id);
+        bucketD.push(byId(winners[0]), byId(winners[1]));
+        bucketE.push(byId(winners[2]), byId(losers[0]));
+        bucketF.push(byId(losers[1]), byId(losers[2]));
       }
 
       const lastPlannedABC = minPlannedHHMMAcrossABC(matchesByG);
 
       await run(sqliteDb, 'BEGIN IMMEDIATE');
       try {
+        for (const g of groupsABC) {
+          const batchId = `${g}-R3-reseed-${Date.now()}`;
+          for (const m of matchesByG[g]) {
+            await run(sqliteDb, `INSERT INTO match_history
+              (batchId, groupName, round, field, teamA, teamB, scoreA, scoreB, winner, plannedStart, originalMatchId, mode)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '3v3')`,
+            [batchId, g, m.round, m.field, m.teamA_id, m.teamB_id,
+              m.scoreA, m.scoreB, m.winner, m.plannedStart, m.id]);
+          }
+        }
         // Teams in neue Gruppen verschieben
         for (const t of bucketD) await updateTeamGroup(sqliteDb, t.id, 'D');
         for (const t of bucketE) await updateTeamGroup(sqliteDb, t.id, 'E');
@@ -286,8 +274,7 @@ module.exports = (sqliteDb, io3) => {
           sqliteDb,
           pairsD, pairsE, pairsF,
           4,
-          schedule,
-          lastPlannedABC
+          schedule
         );
 
         // group_state aktualisieren
@@ -301,7 +288,9 @@ module.exports = (sqliteDb, io3) => {
         try {
           await appendOp(sqliteDb, 'reseed:groups', { schedule });
           await makeSnapshot(sqliteDb);
-        } catch {}
+        } catch (error) {
+          console.error('Neuverteilung: Protokollierung fehlgeschlagen:', error);
+        }
 
         // Events
         if (io3 && typeof io3.emit === 'function') {
@@ -311,9 +300,9 @@ module.exports = (sqliteDb, io3) => {
             created: { D: pairsD.length, E: pairsE.length, F: pairsF.length },
             round: 4
           });
-          io3.emit('round:advanced', { groupName: 'D', round: 5 });
-          io3.emit('round:advanced', { groupName: 'E', round: 5 });
-          io3.emit('round:advanced', { groupName: 'F', round: 5 });
+          io3.emit('round:advanced', { groupName: 'D', round: 4 });
+          io3.emit('round:advanced', { groupName: 'E', round: 4 });
+          io3.emit('round:advanced', { groupName: 'F', round: 4 });
           io3.emit('results:updated');
         }
 
@@ -331,7 +320,9 @@ module.exports = (sqliteDb, io3) => {
         });
 
       } catch (innerErr) {
-        try { await run(sqliteDb, 'ROLLBACK'); } catch {}
+        try { await run(sqliteDb, 'ROLLBACK'); } catch (rollbackError) {
+          console.error('Rollback der Neuverteilung fehlgeschlagen:', rollbackError);
+        }
         throw innerErr;
       }
 

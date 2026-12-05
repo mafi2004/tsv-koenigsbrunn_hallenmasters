@@ -1,18 +1,20 @@
 {
   "name": "mini-fussball-hallenmasters",
-  "version": "1.0.0",
-  "description": "3. Königsbrunner Mini-Fußball Hallenmasters",
+  "version": "2.0.0",
+  "description": "Königsbrunner Mini-Fußball Hallenmasters 2027",
   "main": "server.js",
   "type": "commonjs",
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
-    "postinstall": "npm rebuild sqlite3 --build-from-source",
+    "postinstall": "node scripts/postinstall.js",
+    "dev:local": "node scripts/dev-local.js",
+    "seed": "node scripts/seed.js",
     "lint": "echo 'no linter configured'",
     "test": "jest",
     "test:unit": "jest tests/unit",
     "test:integration": "jest tests/integration",
-    "test:e2e": "playwright test"
+    "test:e2e": "node scripts/run-e2e.js"
   },
   "engines": {
     "node": ">=18"

@@ -10,7 +10,7 @@ Hauptaufgaben:
 - Tabellenansicht (Spielplan)
 - Kachelansicht (Spielfeldbelegung)
 - Hallenlayout mit Team‑Overlays
-- Regel‑Erkennung (A/B/C nach Runde 4, D/E/F nach Runde 7)
+- Regel‑Erkennung (A/B/C nach Runde 3, D/E/F nach Runde 6)
 - Sortierung nach Zeit / Feld
 - Spiegelmodus für LED‑Wände
 
@@ -177,20 +177,22 @@ function sortMatches(rows) {
 
 /* ============================================================================
    REGEL-ERKENNUNG
-   - A/B/C sind nach Runde 4 abgeschlossen
-   - D/E/F sind nach Runde 7 abgeschlossen
+   - A/B/C sind nach Runde 3 abgeschlossen
+   - D/E/F sind nach Runde 6 abgeschlossen
 ============================================================================ */
 
 /** Prüft, welche Gruppen ihre letzte Runde erreicht haben */
 function computeCompletedByRules(rows) {
   var seen = { A:false, B:false, C:false, D:false, E:false, F:false };
 
-  (rows || []).forEach(function (m) {
-    var g = String(m.groupName || '').trim().toUpperCase();
-    var r = Number(m.round || 0);
-
-    if ((g === 'A' || g === 'B' || g === 'C') && r === 4) seen[g] = true;
-    if ((g === 'D' || g === 'E' || g === 'F') && r === 7) seen[g] = true;
+  Object.keys(seen).forEach(function (g) {
+    var games = (rows || []).filter(function (m) {
+      return String(m.groupName || '').trim().toUpperCase() === g;
+    });
+    var lastRound = isABC(g) ? 3 : 6;
+    seen[g] = games.length === 3 && games.every(function (m) {
+      return Number(m.round) === lastRound && m.winner != null;
+    });
   });
 
   return seen;
@@ -236,9 +238,8 @@ function renderTable(rows) {
     var m = rows[i];
     var g = String(m.groupName || '').trim().toUpperCase();
     var r = Number(m.round || 0);
-
     // Abgeschlossene Gruppen nicht anzeigen
-    if ((isABC(g) && r === 4) || (isDEF(g) && r === 7)) continue;
+    if (completed[g]) continue;
 
     var tr = document.createElement('tr');
     addClassSafe(tr, groupClass(g));
@@ -539,10 +540,7 @@ function renderTiles(rows) {
   /* --- Nur aktive Spiele anzeigen (abgeschlossene Gruppen ausblenden) --- */
   var activeRows = all.filter(function (m) {
     var g = String(m.groupName || '').trim().toUpperCase();
-    var r = Number(m.round || 0);
-    if (isABC(g) && r === 4) return false;
-    if (isDEF(g) && r === 7) return false;
-    return true;
+    return !completed[g];
   });
 
   /* --- Felder bestimmen --- */

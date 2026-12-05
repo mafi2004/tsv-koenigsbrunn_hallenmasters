@@ -1,0 +1,32 @@
+#pwOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, .97);
+}
+
+#pwOverlay .pwBox {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  width: min(320px, 85vw);
+  padding: 2rem;
+  color: #e5e7eb;
+  background: #1e293b;
+  border-radius: .75rem;
+}
+
+#pwError {
+  display: none;
+  color: #fca5a5;
+}
+
+#adminLogout {
+  position: fixed;
+  z-index: 9999;
+  right: 1rem;
+  bottom: 1rem;
+}

@@ -18,6 +18,7 @@
 const express = require('express');
 const db = require('../db');
 const { appendOp, makeSnapshot } = require('../utils/recovery');
+const { addMinutesHHMM } = require('../utils/time');
 
 module.exports = (io3) => {
   const router = express.Router();
@@ -42,20 +43,6 @@ module.exports = (io3) => {
     new Promise((resolve, reject) =>
       db.run(sql, params, function (e) { e ? reject(e) : resolve(this); })
     );
-
-  // ---------------------------------------------------------------------------
-  // addMinutesHHMM(hhmm, minutes)
-  // Hilfsfunktion: Addiert Minuten zu einer HH:MM-Zeit (24h-Format).
-  // ---------------------------------------------------------------------------
-  function addMinutesHHMM(hhmm, minutes) {
-    const [h, m] = String(hhmm).split(':').map(Number);
-    if (!Number.isFinite(h) || !Number.isFinite(m)) return hhmm;
-    const DAY = 24 * 60;
-    let total = (h * 60 + m + minutes) % DAY;
-    if (total < 0) total += DAY;
-    const nh = Math.floor(total / 60), nm = total % 60;
-    return String(nh).padStart(2, '0') + ':' + String(nm).padStart(2, '0');
-  }
 
   /* =========================================================================
    * GET /api/funino/
@@ -135,7 +122,7 @@ module.exports = (io3) => {
       const groups = (await all(`
         SELECT DISTINCT UPPER(TRIM(groupName)) AS g
         FROM teams
-        WHERE groupName IS NOT NULL AND TRIM(groupName) <> ''
+        WHERE mode='3v3' AND groupName IS NOT NULL AND TRIM(groupName) <> ''
         ORDER BY g ASC
       `)).map(r => r.g);
 
@@ -145,11 +132,23 @@ module.exports = (io3) => {
       // --- Runde bestimmen ---
       const rowState = await get(`SELECT lastRound FROM group_state WHERE groupName = ?`, [groupName]);
       const lastRound = Number(rowState?.lastRound || 1);
+      if ((['A', 'B', 'C'].includes(groupName) && lastRound >= 3) ||
+          (['D', 'E', 'F'].includes(groupName) && lastRound >= 6)) {
+        return res.status(400).json({ error: `Gruppe ${groupName} hat ihre letzte Runde erreicht.` });
+      }
       const nextRound = lastRound + 1;
 
       // Zeitplanung: slotIndex = (Runde-1) * Gruppenanzahl + Gruppenindex
       const slotIndex = (nextRound - 1) * (groups.length) + gIndex;
-      const plannedStart = addMinutesHHMM(timeHHMM, slotIndex * slotLen);
+      let plannedStart = addMinutesHHMM(timeHHMM, slotIndex * slotLen);
+      if (['D', 'E', 'F'].includes(groupName)) {
+        const current = await get(`SELECT plannedStart FROM matches
+          WHERE UPPER(groupName)=? AND mode='3v3' ORDER BY id LIMIT 1`, [groupName]);
+        if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(current?.plannedStart || '')) {
+          return res.status(400).json({ error: `Aktuelle Startzeit für Gruppe ${groupName} fehlt.` });
+        }
+        plannedStart = addMinutesHHMM(current.plannedStart, groups.length * slotLen);
+      }
 
       // --- Transaktion ---
       await run(`BEGIN IMMEDIATE`);
@@ -278,7 +277,7 @@ module.exports = (io3) => {
         const lastBatch = await get(`
           SELECT batchId, MAX(archivedAt) AS ts
           FROM match_history
-          WHERE UPPER(groupName) = ? AND round = ?
+          WHERE UPPER(groupName) = ? AND round = ? AND mode='3v3'
           GROUP BY batchId
           ORDER BY ts DESC
           LIMIT 1
@@ -291,7 +290,7 @@ module.exports = (io3) => {
         const histPrev = await all(`
           SELECT id, field, teamA AS teamA_id, teamB AS teamB_id, winner
           FROM match_history
-          WHERE batchId = ?
+          WHERE batchId = ? AND mode='3v3'
           ORDER BY field ASC
         `, [lastBatch.batchId]);
 

@@ -10,10 +10,23 @@ const mode = window.location.pathname.split("/")[2];
 const socket = io(`/festival_${mode}`);
 
 socket.on("festival:teams:updated", loadTeams);
+socket.on(`reset-festival-${mode}`, () => location.reload());
+socket.on("reset-all", () => location.reload());
 socket.on("festival:meta:updated", () => {
   loadFieldCount();
   loadGameType();
 });
+
+async function changeFestival(url, options) {
+  try {
+    const response = await fetch(url, options);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return true;
+  } catch (error) {
+    alert(`Aktion fehlgeschlagen: ${error.message}`);
+    return false;
+  }
+}
 
 // -------------------------------------------------------------
 // TEAMS
@@ -27,52 +40,60 @@ async function loadTeams() {
 
   teams.forEach(t => {
     const tr = document.createElement("tr");
-    tr.innerHTML = `
-      <td>${t.id}</td>
-      <td>${t.name}</td>
-      <td>
-        <input type="number" min="0" value="${t.wins || 0}"
-               onchange="updateWins(${t.id}, this.value)" />
-      </td>
-      <td>${t.field ?? "-"}</td>
-      <td>
-        <button class="danger" onclick="deleteTeam(${t.id})">X</button>
-      </td>
-    `;
+    const id = document.createElement("td");
+    id.textContent = t.id;
+    const name = document.createElement("td");
+    name.textContent = t.name;
+    const wins = document.createElement("td");
+    const input = document.createElement("input");
+    input.type = "number";
+    input.min = "0";
+    input.value = t.wins || 0;
+    input.addEventListener("change", () => updateWins(t.id, input.value));
+    wins.appendChild(input);
+    const field = document.createElement("td");
+    field.textContent = t.field ?? "-";
+    const actions = document.createElement("td");
+    const remove = document.createElement("button");
+    remove.className = "danger";
+    remove.textContent = "X";
+    remove.addEventListener("click", () => deleteTeam(t.id));
+    actions.appendChild(remove);
+    tr.append(id, name, wins, field, actions);
     tbody.appendChild(tr);
   });
 }
 
 async function updateWins(id, wins) {
-  await fetch(`/api/festival/${mode}/teams/${id}/wins`, {
+  const saved = await changeFestival(`/api/festival/${mode}/teams/${id}/wins`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ wins: Number(wins) })
   });
+  if (!saved) loadTeams();
 }
 
 async function addTeam() {
   const name = document.getElementById("teamName").value.trim();
   if (!name) return;
 
-  await fetch(`/api/festival/${mode}/teams`, {
+  const saved = await changeFestival(`/api/festival/${mode}/teams`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name })
   });
+  if (!saved) return;
 
   document.getElementById("teamName").value = "";
   loadTeams();
 }
 
 async function deleteTeam(id) {
-  await fetch(`/api/festival/${mode}/teams/${id}`, { method: "DELETE" });
-  loadTeams();
+  if (await changeFestival(`/api/festival/${mode}/teams/${id}`, { method: "DELETE" })) loadTeams();
 }
 
 async function deleteAllTeams() {
-  await fetch(`/api/festival/${mode}/teams`, { method: "DELETE" });
-  loadTeams();
+  if (await changeFestival(`/api/festival/${mode}/teams`, { method: "DELETE" })) loadTeams();
 }
 
 // -------------------------------------------------------------
@@ -91,13 +112,12 @@ async function saveFieldCount() {
   const fieldCount = Number(document.getElementById("fieldCount").value);
   if (!fieldCount) return;
 
-  await fetch(`/api/festival/${mode}/meta`, {
+  const saved = await changeFestival(`/api/festival/${mode}/meta`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ fieldCount })
   });
-
-  loadFieldCount();
+  if (saved) loadFieldCount();
 }
 
 // -------------------------------------------------------------
@@ -114,13 +134,12 @@ async function loadGameType() {
 async function saveGameType() {
   const gameType = document.getElementById("gameType").value;
 
-  await fetch(`/api/festival/${mode}/meta`, {
+  const saved = await changeFestival(`/api/festival/${mode}/meta`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ gameType })
   });
-
-  loadGameType();
+  if (saved) loadGameType();
 }
 
 // -------------------------------------------------------------
@@ -136,13 +155,12 @@ async function redistribute() {
     return;
   }
 
-  await fetch(`/api/festival/${mode}/redistribute`, {
+  const saved = await changeFestival(`/api/festival/${mode}/redistribute`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ fieldCount })
   });
-
-  loadTeams();
+  if (saved) loadTeams();
 }
 
 // -------------------------------------------------------------
@@ -163,13 +181,12 @@ async function saveGameSettings() {
   const gameDuration = Number(document.getElementById("gameDuration").value);
   const gameCount    = Number(document.getElementById("gameCount").value);
 
-  await fetch(`/api/festival/${mode}/meta`, {
+  const saved = await changeFestival(`/api/festival/${mode}/meta`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ startTime, gameDuration, gameCount })
   });
-
-  loadGameSettings();
+  if (saved) loadGameSettings();
 }
 
 async function loadAgeGroup() {
@@ -183,13 +200,12 @@ async function loadAgeGroup() {
 async function saveAgeGroup() {
   const ageGroup = document.getElementById("ageGroup").value;
 
-  await fetch(`/api/festival/${mode}/meta`, {
+  const saved = await changeFestival(`/api/festival/${mode}/meta`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ageGroup })
   });
-
-  loadAgeGroup();
+  if (saved) loadAgeGroup();
 }
 
 

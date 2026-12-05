@@ -28,7 +28,7 @@ module.exports = (io3) => {
   // Schreibt eine Zeile in logs/admin.log (wird automatisch angelegt).
   // Wird genutzt, wenn ein History‑Eintrag korrigiert wird.
   // ---------------------------------------------------------------------------
-  const LOG_DIR = path.join(process.cwd(), 'logs');
+  const LOG_DIR = path.join(process.env.DATA_DIR || process.cwd(), 'logs');
   const LOG_FILE = path.join(LOG_DIR, 'admin.log');
 
   function logLine(line) {
@@ -57,7 +57,7 @@ module.exports = (io3) => {
     const sqlBatch = `
       SELECT batchId, MAX(archivedAt) AS ts, round
       FROM match_history
-      WHERE UPPER(groupName) = ?
+      WHERE UPPER(groupName) = ? AND mode='3v3'
       GROUP BY batchId, round
       ORDER BY ts DESC
       LIMIT 1
@@ -75,7 +75,7 @@ module.exports = (io3) => {
         FROM match_history h
         LEFT JOIN teams t1 ON t1.id = h.teamA
         LEFT JOIN teams t2 ON t2.id = h.teamB
-        WHERE h.batchId = ?
+        WHERE h.batchId = ? AND h.mode='3v3'
         ORDER BY h.field ASC
       `;
 
@@ -112,7 +112,7 @@ module.exports = (io3) => {
     if (!Number.isFinite(id)) return res.status(400).json({ error: 'Ungültige History-ID' });
     if (!Number.isFinite(winner)) return res.status(400).json({ error: 'Ungültiger winner' });
 
-    db.get(`SELECT * FROM match_history WHERE id = ?`, [id], (eS, row) => {
+    db.get(`SELECT * FROM match_history WHERE id = ? AND mode='3v3'`, [id], (eS, row) => {
       if (eS) return res.status(500).json({ error: eS.message });
       if (!row) return res.status(404).json({ error: 'History-Eintrag nicht gefunden' });
 
@@ -123,7 +123,7 @@ module.exports = (io3) => {
         return res.status(400).json({ error: 'winner gehört nicht zu Team A/B dieses Matches' });
       }
 
-      db.run(`UPDATE match_history SET winner = ? WHERE id = ?`, [winner, id], function (eU) {
+      db.run(`UPDATE match_history SET winner = ? WHERE id = ? AND mode='3v3'`, [winner, id], function (eU) {
         if (eU) return res.status(500).json({ error: eU.message });
 
         // Live‑Event
@@ -159,10 +159,10 @@ module.exports = (io3) => {
   router.get('/batches', (req, res) => {
     const groupName = String(req.query.group || '').trim().toUpperCase();
     const params = [];
-    let where = '';
+    let where = "WHERE mode='3v3'";
 
     if (groupName) {
-      where = 'WHERE UPPER(groupName) = ?';
+      where += ' AND UPPER(groupName) = ?';
       params.push(groupName);
     }
 
