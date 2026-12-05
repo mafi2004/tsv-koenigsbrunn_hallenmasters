@@ -17,6 +17,7 @@
 const express = require('express');
 const db = require('../db');
 const { appendOp, makeSnapshot } = require('../utils/recovery');
+const { normalizeTeamName } = require('../utils/teamName');
 
 module.exports = (io3) => {
   const router = express.Router();
@@ -51,10 +52,11 @@ module.exports = (io3) => {
   // - Live-Event senden
   // ---------------------------------------------------------------------------
   router.post('/', async (req, res) => {
-    const { name, groupName } = req.body;
+    const { groupName } = req.body;
+    const name = normalizeTeamName(req.body.name);
 
     if (!name) {
-      return res.status(400).json({ error: 'Teamname fehlt' });
+      return res.status(400).json({ error: 'Teamname muss 1 bis 80 Zeichen enthalten.' });
     }
 
     const grp = groupName ? String(groupName).trim().toUpperCase() : null;
@@ -123,16 +125,16 @@ module.exports = (io3) => {
   router.patch('/:id', async (req, res) => {
     try {
       const id = Number(req.params.id);
-      const { name } = req.body;
+      const name = normalizeTeamName(req.body.name);
 
-      if (!id || !name || !name.trim()) {
+      if (!id || !name) {
         return res.status(400).json({ ok: false, msg: 'Ungültige Daten.' });
       }
 
-      await db.run(
+      await new Promise((resolve, reject) => db.run(
         `UPDATE teams SET name = ? WHERE id = ? AND mode='3v3'`,
-        [name.trim(), id]
-      );
+        [name, id], error => error ? reject(error) : resolve()
+      ));
 
       if (io3) {
         io3.emit('teams:updated', { id, name });

@@ -68,7 +68,7 @@ test('behält den vorhandenen Spielmodus bei der Matches-Migration', async () =>
 test('meldet eine fehlgeschlagene Datenbanköffnung und startet nicht', () => {
   const result = spawnSync(process.execPath, ['server.js'], {
     cwd: path.join(__dirname, '..', '..'),
-    env: { ...process.env, DB_PATH: path.join(dir, 'missing', 'db.sqlite') },
+    env: { ...process.env, ADMIN_PASSWORD: 'integration-test-password', DB_PATH: path.join(dir, 'missing', 'db.sqlite') },
     encoding: 'utf8',
     timeout: 10000
   });

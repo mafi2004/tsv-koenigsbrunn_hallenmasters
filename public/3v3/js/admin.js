@@ -1205,10 +1205,11 @@ function initSocket() {
   /* --- Meta-Daten aktualisiert (Jahrgang + Zeitplan) --- */
   s.on('meta:updated', (p) => {
     setAdminYearLabel(p?.yearLabel ?? YEAR_LABEL);
-
-    document.querySelector('#scheduleTime').value = p?.schedule.timeHHMM || '';
-    document.querySelector('#scheduleDur').value  = p?.schedule.dur      || '';
-    document.querySelector('#scheduleBrk').value  = p?.schedule.brk      || '';
+    const schedule = p?.schedule;
+    if (schedule?.timeHHMM && Number.isFinite(schedule.dur) && Number.isFinite(schedule.brk)) {
+      saveSchedule(schedule);
+      fillScheduleUI();
+    }
   });
 }
 
@@ -1673,42 +1674,6 @@ async function exportTournamentFile() {
     showMsg('#tournamentMsg', 'Export-Fehler: ' + e.message, true);
   }
 }
-
-
-/* ============================================================================
-   PASSWORTSCHUTZ (ersetzt admin_password.js)
-   - Overlay blockiert Admin-Bereich
-   - Passwort wird lokal gespeichert
-============================================================================ */
-document.addEventListener("DOMContentLoaded", () => {
-  const overlay = document.getElementById("pwOverlay");
-  const input   = document.getElementById("pwInput");
-  const btn     = document.getElementById("pwBtn");
-  const err     = document.getElementById("pwError");
-
-  input && input.focus();
-
-  input?.addEventListener("keydown", (ev) => {
-    if (ev.key === "Enter") btn?.click();
-  });
-
-  // Bereits eingeloggt?
-  if (localStorage.getItem("admin_pw_ok") === "1") {
-    overlay && (overlay.style.display = "none");
-  }
-
-  btn?.addEventListener("click", () => {
-    if (input?.value === window.ADMIN_PASSWORD) {
-      localStorage.setItem("admin_pw_ok", "1");
-      overlay && (overlay.style.display = "none");
-    } else {
-      if (err) {
-        err.style.display = "block";
-        setTimeout(() => err.style.display = "none", 2000);
-      }
-    }
-  });
-});
 
 
 /* ============================================================================

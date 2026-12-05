@@ -2,6 +2,7 @@
 const express = require('express');
 const db = require('../../db');
 const { appendOp, makeSnapshot } = require('../../utils/recovery');
+const { normalizeTeamName } = require('../../utils/teamName');
 
 module.exports = (ioF) => {
   const router = express.Router();
@@ -28,10 +29,10 @@ module.exports = (ioF) => {
   // POST /api/festival/g1/teams
   router.post('/teams', (req, res) => {
     const mode = getMode(req);
-    const name = String(req.body?.name || '').trim();
+    const name = normalizeTeamName(req.body?.name);
 
     if (!name) {
-      return res.status(400).json({ error: 'Teamname fehlt' });
+      return res.status(400).json({ error: 'Teamname muss 1 bis 80 Zeichen enthalten.' });
     }
 
     db.run(
@@ -55,7 +56,7 @@ module.exports = (ioF) => {
   router.patch('/teams/:id', (req, res) => {
     const mode = getMode(req);
     const id = Number(req.params.id);
-    const name = String(req.body?.name || '').trim();
+    const name = normalizeTeamName(req.body?.name);
 
     if (!id || !name) {
       return res.status(400).json({ error: 'Ungültige Daten.' });

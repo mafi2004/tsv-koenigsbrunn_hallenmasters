@@ -24,7 +24,7 @@ Das System ist vollständig mobiloptimiert und für Live‑Betrieb in der Halle 
 ## 🚀 Features
 
 ### **Admin‑Panel**
-- Passwort-Overlay im Browser, ohne serverseitigen Zugriffsschutz
+- Serverseitige Admin-Anmeldung mit Sitzungs-Cookie
 - Teams verwalten (Hinzufügen, Löschen, Import/Export)
 - Spielplan generieren (Startzeit, Spieldauer, Pausen)
 - Ergebnisse setzen (Sieger A/B oder Reset)
@@ -134,13 +134,23 @@ mit:
 
 ## 🔐 Passwortschutz
 
-Das Admin‑Panel verwendet ein Overlay im Browser. Es schützt die API nicht.
-Das Passwort wird in:
+Der Server verlangt `ADMIN_PASSWORD` als Umgebungsvariable. Admin-Seiten
+melden sich beim Server an; schreibende API-Aufrufe, Historie und Recovery
+erfordern eine Sitzung. Das Cookie ist `HttpOnly`, `SameSite=Lax` und bei
+HTTPS `Secure`. Eine Sitzung gilt maximal acht Stunden und endet auch bei
+einem Serverneustart.
 
-public/admin_password.js
+Für den öffentlichen Betrieb muss HTTPS eingerichtet sein. Hinter einem
+vertrauenswürdigen Reverse-Proxy setzt `TRUST_PROXY=1` die Proxy-Erkennung.
+Standardmäßig sind Anfragen und Socket-Verbindungen nur von derselben
+Herkunft zugelassen. Zusätzliche vertrauenswürdige Herkünfte können als
+kommagetrennte vollständige URLs in `ALLOWED_ORIGINS` angegeben werden.
+Sitzungen werden im Serverprozess gehalten und sind nicht zwischen mehreren
+Instanzen geteilt.
 
-
-gesetzt und lokal im Browser gespeichert.
+Das frühere Passwort war öffentlich. Setze im Deployment ein neues,
+eindeutiges `ADMIN_PASSWORD` und starte den Dienst neu. Bewahre das Passwort
+außerhalb des Repositorys auf.
 
 ---
 
@@ -179,6 +189,11 @@ beim lokalen Server muss dieser innerhalb von `DATA_DIR` liegen und darf nicht
 die versionierte `tournament.db` sein.
 Beende den Server mit `Ctrl+C`.
 
+Für die lokale Anmeldung gilt standardmäßig `lokal-nur-entwicklung`. Dieser
+Wert ist kein Produktionspasswort. Ein eigenes `ADMIN_PASSWORD` kann vor dem
+Start als Umgebungsvariable gesetzt werden; dieselbe Variable muss dann auch
+beim Seed-Befehl gesetzt sein.
+
 In einem zweiten Terminal können Beispieldaten angelegt werden:
 
 ```powershell
@@ -205,15 +220,16 @@ npm run test:integration
 Die Tests verwenden temporäre Datenbanken und starten ihren eigenen Server.
 Browser-End-to-End-Tests werden in einer späteren Phase eingerichtet.
 
-`npm start` verwendet weiterhin standardmäßig `./tournament.db` und `logs/`.
+`npm start` benötigt `ADMIN_PASSWORD` und verwendet weiterhin standardmäßig
+`./tournament.db` und `logs/`.
 Mit `DB_PATH` und `DATA_DIR` lassen sich diese Speicherorte überschreiben.
 SQLite verwendet bei der Installation standardmäßig ein vorgefertigtes Binary.
 Für einen Quelltext-Build kann `SQLITE_FROM_SOURCE=1` gesetzt werden; dazu sind
 die erforderlichen Compiler und Python-Werkzeuge nötig.
 
 > [!WARNING]
-> Der bisherige Passwortschutz läuft nur im Browser. Schreibende API-Routen
-> sind nicht serverseitig geschützt. Den Server nicht öffentlich betreiben.
+> Die öffentlichen Viewer benötigen keine Anmeldung. Richte vor einer
+> Veröffentlichung HTTPS und ein neues Admin-Passwort im Deployment ein.
 
 ---
 

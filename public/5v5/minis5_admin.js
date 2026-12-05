@@ -5,48 +5,6 @@ const API_BASE = window.location.origin + '/api/minis5';
 
 
 /* ============================================================================
-   PASSWORTSCHUTZ
-   - Blendet ein Overlay ein, bis das korrekte Admin‑Passwort eingegeben wurde
-   - Passwort liegt in window.ADMIN_PASSWORD (aus admin_password.js)
-   - Status wird in localStorage gespeichert → erneutes Laden bleibt eingeloggt
-============================================================================ */
-document.addEventListener("DOMContentLoaded", () => {
-  const overlay = document.getElementById("pwOverlay");
-  const input   = document.getElementById("pwInput");
-  const btn     = document.getElementById("pwBtn");
-  const err     = document.getElementById("pwError");
-
-  if (!overlay || !input || !btn || !err) return;
-
-  // Cursor direkt ins Passwortfeld setzen
-  input.focus();
-
-  // Enter‑Taste = Login
-  input.addEventListener("keydown", (ev) => {
-    if (ev.key === "Enter") btn.click();
-  });
-
-  // Bereits eingeloggt?
-  if (localStorage.getItem("admin_pw_ok") === "1") {
-    overlay.style.display = "none";
-  }
-
-  // Login‑Button
-  btn.addEventListener("click", () => {
-    if (input.value === window.ADMIN_PASSWORD) {
-      // Passwort korrekt → Overlay ausblenden
-      localStorage.setItem("admin_pw_ok", "1");
-      overlay.style.display = "none";
-    } else {
-      // Fehler anzeigen
-      err.style.display = "block";
-      setTimeout(() => (err.style.display = "none"), 2000);
-    }
-  });
-});
-
-
-/* ============================================================================
    NAVIGATION (Tabs)
    - Buttons mit class="navBtn"
    - Seiten mit class="page"
@@ -449,25 +407,39 @@ function renderMatches() {
     const taName = m.teamA_name || m.teamA || "";
     const tbName = m.teamB_name || m.teamB || "";
 
-    // Pokal-Icon für Sieger
-    const trophy = `<span style="color:#facc15; margin-left:6px;">🏆</span>`;
-    const taWinner = m.winner === "A" ? trophy : "";
-    const tbWinner = m.winner === "B" ? trophy : "";
-
-    // Tabellenzeile
-    tr.innerHTML = `
-      <td>${m.id}</td>
-      <td><span class="pill ${cls}">${m.groupName}</span></td>
-      <td>${m.plannedStart || "–"}</td>
-      <td>${m.field}</td>
-      <td>${taName} ${taWinner}</td>
-      <td>${tbName} ${tbWinner}</td>
-      <td>
-        <button class="btn btn-success btnWinnerA" data-id="${m.id}">Sieger: Team A</button>
-        <button class="btn btn-success btnWinnerB" data-id="${m.id}">Sieger: Team B</button>
-        <button class="btn btn-danger btnResetWinner" data-id="${m.id}">Reset</button>
-      </td>
-    `;
+    const cell = value => {
+      const td = document.createElement("td");
+      td.textContent = value ?? "";
+      return td;
+    };
+    const group = document.createElement("td");
+    const badge = document.createElement("span");
+    badge.className = "pill " + cls;
+    badge.textContent = m.groupName;
+    group.appendChild(badge);
+    const teamA = cell(taName);
+    const teamB = cell(tbName);
+    for (const [td, winner] of [[teamA, "A"], [teamB, "B"]]) {
+      if (m.winner === winner) {
+        const trophy = document.createElement("span");
+        trophy.style.cssText = "color:#facc15; margin-left:6px;";
+        trophy.textContent = "🏆";
+        td.appendChild(trophy);
+      }
+    }
+    const actions = document.createElement("td");
+    for (const [label, className] of [
+      ["Sieger: Team A", "btn btn-success btnWinnerA"],
+      ["Sieger: Team B", "btn btn-success btnWinnerB"],
+      ["Reset", "btn btn-danger btnResetWinner"]
+    ]) {
+      const button = document.createElement("button");
+      button.className = className;
+      button.dataset.id = m.id;
+      button.textContent = label;
+      actions.appendChild(button);
+    }
+    tr.append(cell(m.id), group, cell(m.plannedStart || "–"), cell(m.field), teamA, teamB, actions);
     
     // Markierung der nächsten Spiele
     if (upcomingIds.includes(m.id)) {

@@ -14,6 +14,7 @@
 
 const express = require('express');
 const db = require('../../db');
+const { normalizeTeamName } = require('../../utils/teamName');
 
 module.exports = function(io5) {
   const router = express.Router();
@@ -50,11 +51,12 @@ module.exports = function(io5) {
   //   - Live-Event an 5v5-Viewer senden
   // ---------------------------------------------------------------------------
   router.post('/', (req, res) => {
-    const { name, groupName } = req.body;
+    const { groupName } = req.body;
+    const name = normalizeTeamName(req.body.name);
     const grp = (groupName || '').trim().toUpperCase();
 
     if (!name || !grp) {
-      return res.status(400).json({ error: 'Name und Gruppe erforderlich.' });
+      return res.status(400).json({ error: 'Teamname mit 1 bis 80 Zeichen und Gruppe erforderlich.' });
     }
 
     db.run(

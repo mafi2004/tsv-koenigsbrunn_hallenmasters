@@ -7,7 +7,12 @@ const API_BASE = window.location.origin + '/api/minis5';
 const connState = document.getElementById("connState");
 
 // Pokal‑Icon für Siegerdarstellung
-const trophy = `<span style="color:#facc15; margin-left:6px;">🏆</span>`;
+function addTrophy(element) {
+  const trophy = document.createElement('span');
+  trophy.style.cssText = 'color:#facc15; margin-left:6px;';
+  trophy.textContent = '🏆';
+  element.appendChild(trophy);
+}
 
 // Ob die Ansicht gespiegelt werden soll (für Hallenlayout & Tiles)
 let MIRROR_MODE = false; 
@@ -164,30 +169,26 @@ function renderTiles(matches) {
         // Kopfbereich (Gruppe + Feld)
         const top = document.createElement('div');
         top.className = 'tileTop';
-        top.innerHTML = `
-          <span class="pill ${cls}">Gruppe ${m.groupName}</span>
-          <span>Feld ${m.field}</span>
-        `;
+        const group = document.createElement('span');
+        group.className = 'pill ' + cls;
+        group.textContent = 'Gruppe ' + m.groupName;
+        const field = document.createElement('span');
+        field.textContent = 'Feld ' + m.field;
+        top.append(group, field);
 
         // Hauptbereich (Team A / Team B)
         const main = document.createElement('div');
         main.className = 'tileMain';
 
-        let ta = m.teamA_name || m.teamA || '';
-        let tb = m.teamB_name || m.teamB || '';
-
-        // Pokal-Icon für Sieger
-        if (m.winner === 'A') ta = `${trophy} ` + ta;
-        if (m.winner === 'B') tb += ` ${trophy}`;
-
-        main.innerHTML = `
-          <span class="teamA">${ta}</span>
-          <span class="teamB">${tb}</span>
-        `;
-
-        // Gewinner/Verlierer farblich markieren
-        const teamAEl = main.querySelector(".teamA");
-        const teamBEl = main.querySelector(".teamB");
+        const teamAEl = document.createElement('span');
+        const teamBEl = document.createElement('span');
+        teamAEl.className = 'teamA';
+        teamBEl.className = 'teamB';
+        teamAEl.textContent = m.teamA_name || m.teamA || '';
+        teamBEl.textContent = m.teamB_name || m.teamB || '';
+        if (m.winner === 'A') addTrophy(teamAEl);
+        if (m.winner === 'B') addTrophy(teamBEl);
+        main.append(teamAEl, teamBEl);
 
         if (m.winner === "A") {
           teamAEl.classList.add("winner");
@@ -231,20 +232,21 @@ function renderTable(matches) {
     const cls = groupClass(m.groupName);
     if (cls) tr.classList.add(cls);
 
-    let ta = m.teamA_name || m.teamA || '';
-    let tb = m.teamB_name || m.teamB || '';
-
-    if (m.winner === 'A') ta += ` ${trophy}`;
-    if (m.winner === 'B') tb += ` ${trophy}`;
-
-    tr.innerHTML = `
-      <td>${m.id}</td>
-      <td><span class="pill ${cls}">${m.groupName}</span></td>
-      <td>${m.plannedStart || '–'}</td>
-      <td>${m.field}</td>
-      <td>${ta}</td>
-      <td>${tb}</td>
-    `;
+    const cell = value => {
+      const td = document.createElement('td');
+      td.textContent = value ?? '';
+      return td;
+    };
+    const group = document.createElement('td');
+    const badge = document.createElement('span');
+    badge.className = 'pill ' + cls;
+    badge.textContent = m.groupName;
+    group.appendChild(badge);
+    const teamA = cell(m.teamA_name || m.teamA || '');
+    const teamB = cell(m.teamB_name || m.teamB || '');
+    if (m.winner === 'A') addTrophy(teamA);
+    if (m.winner === 'B') addTrophy(teamB);
+    tr.append(cell(m.id), group, cell(m.plannedStart || '–'), cell(m.field), teamA, teamB);
     
     if (upcomingIds.includes(m.id)) {
       tr.classList.add("currentMatch");

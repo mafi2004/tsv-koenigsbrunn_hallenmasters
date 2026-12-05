@@ -8,8 +8,14 @@ const http = require('http');
 const cors = require('cors');
 const bodyParser = require('body-parser');
 const path = require('path');
+const createAuth = require('./middleware/auth');
+const createOriginPolicy = require('./middleware/origin');
 
 const app = express();
+const trustProxy = process.env.TRUST_PROXY === '1';
+if (trustProxy) app.set('trust proxy', 1);
+const auth = createAuth(process.env.ADMIN_PASSWORD);
+const originAllowed = createOriginPolicy(trustProxy);
 const server = http.createServer(app);
 
 // -----------------------------------------------------------------------------
@@ -43,7 +49,10 @@ app.get('/festival/g2', (req, res) => res.redirect('/festival/g2/admin'));
 // -----------------------------------------------------------------------------
 // Socket.io einrichten
 // -----------------------------------------------------------------------------
-const io = require('socket.io')(server, { cors: { origin: '*' } });
+const io = require('socket.io')(server, {
+  cors: { origin: true, credentials: true },
+  allowRequest: (req, callback) => callback(null, originAllowed(req))
+});
 const io3 = io.of("/minis3");
 const io5 = io.of("/minis5");
 const ioF_g1 = io.of("/festival_g1");
@@ -96,8 +105,24 @@ io5.on("connection", socket => {
 // -----------------------------------------------------------------------------
 // Middleware
 // -----------------------------------------------------------------------------
-app.use(cors());
+app.use((req, res, next) => {
+  if (!originAllowed(req)) return res.status(403).json({ error: 'Herkunft nicht erlaubt.' });
+  next();
+});
+app.use(cors({ origin: true, credentials: true }));
 app.use(bodyParser.json());
+app.use('/api/auth', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+}, auth.router);
+app.use('/api', (req, res, next) => {
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) ||
+      /^\/(?:adminOps|history)(?:\/|$)/i.test(req.path)) {
+    return auth.requireAuth(req, res, next);
+  }
+  next();
+});
+app.use('/admin', auth.requireAuth);
 app.use(express.static(path.join(__dirname, 'public')));
 
 // -----------------------------------------------------------------------------

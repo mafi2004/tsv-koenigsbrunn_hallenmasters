@@ -1,4 +1,3 @@
-const request = require('supertest');
 const { io: connect } = require('socket.io-client');
 const { startTestServer } = require('../helpers/testServer');
 const fs = require('fs');
@@ -33,7 +32,7 @@ test('3v3-Gruppenstart und History bleiben auf ihren Modus beschränkt', async (
     await run(`INSERT INTO teams (name, groupName, mode) VALUES (?, 'A', '3v3')`, [`3-${i}`]);
   }
   await run(`INSERT INTO teams (name, groupName, mode) VALUES ('fremd', '0', '5v5')`);
-  const started = await request(server.app).post('/api/matches/start/A')
+  const started = await server.agent.post('/api/matches/start/A')
     .send({ schedule: { timeHHMM: '09:00', dur: 10, brk: 0 } }).expect(200);
   expect(started.body.plannedStart).toBe('09:00');
   const games = await all(`SELECT t.mode FROM matches m JOIN teams t ON t.id=m.teamA WHERE m.mode='3v3'`);
@@ -41,20 +40,20 @@ test('3v3-Gruppenstart und History bleiben auf ihren Modus beschränkt', async (
   expect(games.every(game => game.mode === '3v3')).toBe(true);
 
   const other = await run(`INSERT INTO match_history (batchId, groupName, round, teamA, teamB, mode) VALUES ('other', 'A', 1, 1, 2, '5v5')`);
-  expect((await request(server.app).get('/api/history/batches').expect(200)).body).toEqual([]);
-  await request(server.app).patch(`/api/history/${other.lastID}/winner`).send({ winner: 1 }).expect(404);
-  await request(server.app).delete('/api/matches/reset').expect(200);
+  expect((await server.agent.get('/api/history/batches').expect(200)).body).toEqual([]);
+  await server.agent.patch(`/api/history/${other.lastID}/winner`).send({ winner: 1 }).expect(404);
+  await server.agent.delete('/api/matches/reset').expect(200);
   expect(await all(`SELECT id FROM match_history WHERE id=?`, [other.lastID])).toHaveLength(1);
 });
 
 test('Festival-Metadaten und 3v3-Jahrgang bleiben unabhängig', async () => {
-  await request(server.app).post('/api/festival/g1/meta').send({ ageGroup: 'U8' }).expect(200);
-  const saved = await request(server.app).post('/api/festival/g2/meta').send({ ageGroup: 'U9' }).expect(200);
+  await server.agent.post('/api/festival/g1/meta').send({ ageGroup: 'U8' }).expect(200);
+  const saved = await server.agent.post('/api/festival/g2/meta').send({ ageGroup: 'U9' }).expect(200);
   expect(saved.body.festival).toMatchObject({ g1: { ageGroup: 'U8' }, g2: { ageGroup: 'U9' } });
-  await request(server.app).post('/api/meta').send({ yearLabel: 'U10' }).expect(200);
-  expect((await request(server.app).get('/api/meta')).body.yearLabel).toBe('U10');
-  expect((await request(server.app).get('/api/festival/g1/meta')).body.festival.ageGroup).toBe('U8');
-  expect((await request(server.app).get('/api/festival/g2/meta')).body.festival.ageGroup).toBe('U9');
+  await server.agent.post('/api/meta').send({ yearLabel: 'U10' }).expect(200);
+  expect((await server.agent.get('/api/meta')).body.yearLabel).toBe('U10');
+  expect((await server.agent.get('/api/festival/g1/meta')).body.festival.ageGroup).toBe('U8');
+  expect((await server.agent.get('/api/festival/g2/meta')).body.festival.ageGroup).toBe('U9');
 });
 
 test('5v5-Spielplan speichert fünf Runden mit Pause null und Tageswechsel', async () => {
@@ -63,9 +62,9 @@ test('5v5-Spielplan speichert fünf Runden mit Pause null und Tageswechsel', asy
       await run(`INSERT INTO teams (name, groupName, mode) VALUES (?, ?, '5v5')`, [`${group}${i}`, group]);
     }
   }
-  await request(server.app).post('/api/minis5/matches/generate')
+  await server.agent.post('/api/minis5/matches/generate')
     .send({ timeHHMM: '23:50', dur: 10, brk: 0 }).expect(200);
-  const response = await request(server.app).get('/api/minis5/matches').expect(200);
+  const response = await server.agent.get('/api/minis5/matches').expect(200);
   expect(response.body[0].plannedStart).toBe('23:50');
   expect(response.body[2].plannedStart).toBe('00:00');
   const games = await all(`SELECT groupName, round, plannedStart FROM matches WHERE mode='5v5'`);
@@ -77,7 +76,7 @@ test('5v5-Spielplan speichert fünf Runden mit Pause null und Tageswechsel', asy
   expect(games.some(game => game.plannedStart === '00:10')).toBe(true);
   await run(`CREATE TRIGGER fail_5v5 BEFORE INSERT ON matches WHEN NEW.mode='5v5' BEGIN SELECT RAISE(FAIL, 'insert failed'); END`);
   try {
-    await request(server.app).post('/api/minis5/matches/generate')
+    await server.agent.post('/api/minis5/matches/generate')
       .send({ timeHHMM: '09:00', dur: 10, brk: 0 }).expect(500);
     expect(await all(`SELECT groupName, round, plannedStart FROM matches WHERE mode='5v5'`)).toEqual(games);
   } finally {
@@ -88,8 +87,8 @@ test('5v5-Spielplan speichert fünf Runden mit Pause null und Tageswechsel', asy
 test('Snapshot stellt Teamattribute und History wieder her', async () => {
   await run(`INSERT INTO teams (id, name, mode, wins, field) VALUES (1, 'Festival', 'g1', 4, 2)`);
   await run(`INSERT INTO match_history (groupName, mode) VALUES ('A', '3v3')`);
-  await request(server.app).post('/api/meta').send({ yearLabel: 'U10' }).expect(200);
-  await request(server.app).post('/api/festival/g1/meta').send({ ageGroup: 'U8' }).expect(200);
+  await server.agent.post('/api/meta').send({ yearLabel: 'U10' }).expect(200);
+  await server.agent.post('/api/festival/g1/meta').send({ ageGroup: 'U8' }).expect(200);
   const snapshot = await makeSnapshot(server.db);
   await run(`UPDATE teams SET wins=0, field=0`);
   await run(`DELETE FROM match_history`);
@@ -98,8 +97,8 @@ test('Snapshot stellt Teamattribute und History wieder her', async () => {
   await restoreFromSnapshot(server.db, snapshot.path);
   expect(await all(`SELECT wins, field FROM teams WHERE id=1`)).toEqual([{ wins: 4, field: 2 }]);
   expect(await all(`SELECT groupName FROM match_history`)).toEqual([{ groupName: 'A' }]);
-  expect((await request(server.app).get('/api/meta')).body.yearLabel).toBe('U10');
-  expect((await request(server.app).get('/api/festival/g1/meta')).body.festival.ageGroup).toBe('U8');
+  expect((await server.agent.get('/api/meta')).body.yearLabel).toBe('U10');
+  expect((await server.agent.get('/api/festival/g1/meta')).body.festival.ageGroup).toBe('U8');
 });
 
 test('defekte und alte Snapshots werden sicher behandelt', async () => {
@@ -107,14 +106,14 @@ test('defekte und alte Snapshots werden sicher behandelt', async () => {
   const brokenPath = path.join(server.dir, 'broken.json');
   fs.writeFileSync(brokenPath, JSON.stringify({ teams: [], matches: 'ungültig', group_state: [] }));
   const entry = await run(`INSERT INTO admin_snapshots (ts, path) VALUES (?, ?)`, ['now', brokenPath]);
-  await request(server.app).post(`/api/adminOps/recover/${entry.lastID}`).expect(500);
-  await request(server.app).post('/api/adminOps/recover').expect(500);
+  await server.agent.post(`/api/adminOps/recover/${entry.lastID}`).expect(500);
+  await server.agent.post('/api/adminOps/recover').expect(500);
   expect(await all(`SELECT name FROM teams`)).toEqual([{ name: 'Bleibt' }]);
-  await request(server.app).get('/api/teams').expect(200);
+  await server.agent.get('/api/teams').expect(200);
   fs.writeFileSync(brokenPath, JSON.stringify({
     teams: [{ id: 2, name: null, mode: '3v3' }], matches: [], group_state: []
   }));
-  await request(server.app).post(`/api/adminOps/recover/${entry.lastID}`).expect(500);
+  await server.agent.post(`/api/adminOps/recover/${entry.lastID}`).expect(500);
   expect(await all(`SELECT name FROM teams`)).toEqual([{ name: 'Bleibt' }]);
   const oldPath = path.join(server.dir, 'old.json');
   fs.writeFileSync(oldPath, JSON.stringify({ teams: [{ id: 2, name: 'Alt', mode: '3v3' }], matches: [], group_state: [] }));
@@ -123,9 +122,9 @@ test('defekte und alte Snapshots werden sicher behandelt', async () => {
 });
 
 test('Komplett-Reset entfernt Festival-Metadaten', async () => {
-  await request(server.app).post('/api/festival/g1/meta').send({ ageGroup: 'U8' }).expect(200);
-  await request(server.app).post('/admin/reset-all').expect(200);
-  expect((await request(server.app).get('/api/festival/g1/meta').expect(200)).body.festival).toEqual({});
+  await server.agent.post('/api/festival/g1/meta').send({ ageGroup: 'U8' }).expect(200);
+  await server.agent.post('/admin/reset-all').expect(200);
+  expect((await server.agent.get('/api/festival/g1/meta').expect(200)).body.festival).toEqual({});
 });
 
 test('Zeitplan-Ereignis folgt auf persistierte Updates', async () => {
@@ -141,7 +140,7 @@ test('Zeitplan-Ereignis folgt auf persistierte Updates', async () => {
       const timer = setTimeout(() => reject(new Error('Zeitplan-Ereignis fehlt')), 1500);
       socket.once('schedule:recalculated', () => { clearTimeout(timer); resolve(); });
     });
-    await request(server.app).post('/api/schedule/recalculate')
+    await server.agent.post('/api/schedule/recalculate')
       .send({ schedule: { timeHHMM: '10:00', dur: 10, brk: 0 } }).expect(200);
     await event;
     expect(await all(`SELECT plannedStart FROM matches`)).toEqual([{ plannedStart: '10:00' }]);
@@ -180,9 +179,9 @@ test('3v3-Viewer zeigt Sieger und neuen Zeitplan über echte Socket-Ereignisse',
     const table = () => dom.window.document.querySelector('#matchesTable tbody');
     const tiles = () => dom.window.document.querySelector('#tilesContainer');
     expect(table().textContent).toContain('Team A');
-    await request(server.app).post('/api/results/winner').send({ matchId: game.lastID, winner: 1 }).expect(200);
+    await server.agent.post('/api/results/winner').send({ matchId: game.lastID, winner: 1 }).expect(200);
     await waitFor(() => table().querySelector('.winIcon') && tiles().querySelector('.winIcon'));
-    await request(server.app).post('/api/schedule/recalculate')
+    await server.agent.post('/api/schedule/recalculate')
       .send({ schedule: { timeHHMM: '10:15', dur: 10, brk: 0 } }).expect(200);
     await waitFor(() => table().textContent.includes('10:15') && tiles().textContent.includes('10:15'));
   } finally {
@@ -195,7 +194,7 @@ test('fehlerhafter Reset meldet Fehler und erhält alle Daten', async () => {
   await run(`INSERT INTO teams (name, mode) VALUES ('Bleibt', '3v3')`);
   await run(`CREATE TRIGGER fail_reset BEFORE DELETE ON teams BEGIN SELECT RAISE(FAIL, 'reset failed'); END`);
   try {
-    await request(server.app).post('/admin/reset-3v3').expect(500);
+    await server.agent.post('/admin/reset-3v3').expect(500);
     expect(await all(`SELECT name FROM teams`)).toEqual([{ name: 'Bleibt' }]);
   } finally {
     await run(`DROP TRIGGER fail_reset`);
@@ -208,16 +207,16 @@ test('sechs Spiele pro Team nach Neuverteilung anhand der dritten Runde', async 
     for (let i = 0; i < 6; i++) {
       await run(`INSERT INTO teams (name, groupName, mode) VALUES (?, ?, '3v3')`, [`${group}${i}`, group]);
     }
-    await request(server.app).post(`/api/matches/start/${group}`).send({ schedule }).expect(200);
+    await server.agent.post(`/api/matches/start/${group}`).send({ schedule }).expect(200);
   }
-  await request(server.app).post('/api/funino/reseedGroups').send({ schedule }).expect(400);
+  await server.agent.post('/api/funino/reseedGroups').send({ schedule }).expect(400);
   async function complete(group, advance) {
     const games = await all(`SELECT id, teamA, teamB, field FROM matches WHERE groupName=? AND mode='3v3' ORDER BY field`, [group]);
     for (const game of games) {
-      await request(server.app).post('/api/results/winner').send({ matchId: game.id, winner: game.teamA }).expect(200);
+      await server.agent.post('/api/results/winner').send({ matchId: game.id, winner: game.teamA }).expect(200);
     }
     if (advance) {
-      await request(server.app).post('/api/funino/nextRound').send({
+      await server.agent.post('/api/funino/nextRound').send({
         groupName: group, schedule,
         results: games.map(game => ({ field: game.field, winnerId: game.teamA, loserId: game.teamB }))
       }).expect(200);
@@ -226,7 +225,7 @@ test('sechs Spiele pro Team nach Neuverteilung anhand der dritten Runde', async 
   for (let round = 1; round <= 3; round++) {
     for (const group of ['A', 'B', 'C']) await complete(group, round < 3);
   }
-  await request(server.app).post('/api/funino/reseedGroups').send({ schedule }).expect(200);
+  await server.agent.post('/api/funino/reseedGroups').send({ schedule }).expect(200);
   const groupCounts = await all(`SELECT groupName, COUNT(*) AS count FROM teams WHERE mode='3v3' GROUP BY groupName ORDER BY groupName`);
   expect(groupCounts).toEqual(['D', 'E', 'F'].map(groupName => ({ groupName, count: 6 })));
   const reseedTimes = await all(`SELECT DISTINCT groupName, plannedStart FROM matches WHERE mode='3v3' ORDER BY groupName`);
@@ -239,7 +238,7 @@ test('sechs Spiele pro Team nach Neuverteilung anhand der dritten Runde', async 
   for (let round = 5; round <= 6; round++) {
     for (const group of ['D', 'E', 'F']) await complete(group, round < 6);
   }
-  await request(server.app).post('/api/funino/nextRound').send({
+  await server.agent.post('/api/funino/nextRound').send({
     groupName: 'D', schedule, results: [{ field: 1 }, { field: 2 }, { field: 3 }]
   }).expect(400);
   const games = await all(`SELECT teamA, teamB FROM match_history WHERE mode='3v3'

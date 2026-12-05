@@ -2,7 +2,6 @@ const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
-const request = require('supertest');
 const { io: connect } = require('socket.io-client');
 const { startTestServer } = require('../helpers/testServer');
 
@@ -21,7 +20,7 @@ test.each([
   '/api/festival/g2/teams', '/api/festival/g2/matches', '/api/festival/g2/meta',
   '/api/qr?text=test'
 ])('%s antwortet', async (url) => {
-  await request(testServer.app).get(url).expect(200);
+  await testServer.agent.get(url).expect(200);
 });
 
 test.each(['/minis3', '/minis5', '/festival_g1', '/festival_g2'])(
@@ -44,13 +43,13 @@ test('Seed verweigert einen normalen Server ohne lokale Kennzeichnung', async ()
     cwd: path.join(__dirname, '..', '..'),
     env: { ...process.env, PORT: port }
   })).rejects.toMatchObject({ code: 1 });
-  const response = await request(testServer.app).get('/api/teams').expect(200);
+  const response = await testServer.agent.get('/api/teams').expect(200);
   expect(response.body).toEqual([]);
 });
 
 test('Teamänderung speichert Snapshot im isolierten Datenverzeichnis', async () => {
-  await request(testServer.app).post('/api/teams').send({ name: 'Testteam', groupName: 'A' }).expect(200);
-  const response = await request(testServer.app).get('/api/teams').expect(200);
+  await testServer.agent.post('/api/teams').send({ name: 'Testteam', groupName: 'A' }).expect(200);
+  const response = await testServer.agent.get('/api/teams').expect(200);
   expect(response.body.map(team => team.name)).toContain('Testteam');
   const snapshots = fs.readdirSync(path.join(testServer.dir, 'logs', 'snapshots'));
   expect(snapshots.some(file => file.endsWith('.json'))).toBe(true);
@@ -61,6 +60,6 @@ test('History-Protokoll wird im isolierten Datenverzeichnis geschrieben', async 
     `INSERT INTO match_history (groupName, round, field, teamA, teamB, mode) VALUES ('A', 1, 1, 1, 2, '3v3')`,
     error => error ? reject(error) : resolve()
   ));
-  await request(testServer.app).patch('/api/history/1/winner').send({ winner: 1 }).expect(200);
+  await testServer.agent.patch('/api/history/1/winner').send({ winner: 1 }).expect(200);
   expect(fs.readFileSync(path.join(testServer.dir, 'logs', 'admin.log'), 'utf8')).toContain('HISTORY_UPDATE');
 });

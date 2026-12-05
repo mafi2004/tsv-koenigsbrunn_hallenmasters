@@ -14,13 +14,14 @@
 
   <!-- Gemeinsamer Style (5v5 nutzt eigenes CSS, aber gleiche Struktur wie 3v3) -->
   <link rel="stylesheet" href="minis5_styles.css" />
+  <link rel="stylesheet" href="/admin-auth.css">
 </head>
 
 <body>
 
 <!-- ============================================================================
      LOGIN-OVERLAY – Passwortschutz für Adminbereich
-     Wird per admin_password.js gesteuert
+     Anmeldung erfolgt über den Server
 ============================================================================ -->
 <div id="pwOverlay">
   <div class="pwBox">
@@ -259,8 +260,8 @@
      SCRIPTS – Socket.IO + minis5_admin.js + Passwortschutz
 ============================================================================ -->
 <script src="/socket.io/socket.io.js"></script>
+<script src="/admin-auth.js"></script>
 <script src="minis5_admin.js"></script>
-<script src="/admin_password.js"></script>
 
 <!-- Live-Statistiken 3v3 -->
 <script>

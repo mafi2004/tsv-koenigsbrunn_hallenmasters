@@ -148,13 +148,13 @@ Jeder Schritt: zuerst der Regressionstest (rot), dann die Korrektur (grün).
 
 Unabhängig von Phase 2, setzt Phase 1 voraus. Abhängig von PD-01.
 
-* [ ] Step 3.1: Serverseitige Anmeldung (F-03)
+* [x] Step 3.1: Serverseitige Anmeldung (F-03)
   * `middleware/auth.js`: Passwort aus `ADMIN_PASSWORD`, Vergleich mit `crypto.timingSafeEqual`, signiertes Sitzungs-Cookie (`HttpOnly`, `SameSite=Lax`), einfache Begrenzung der Fehlversuche
   * Routen `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
   * Geschützt: alle nicht lesenden Routen unter `/api`, alle `/admin/reset-*`, dazu lesend `/api/adminOps` und `/api/history`
   * Ohne `ADMIN_PASSWORD` startet der Server nicht; `scripts/dev-local.js` setzt ein Entwicklungs-Passwort
   * Tests: Für jede registrierte nicht lesende Route liefert ein Aufruf ohne Sitzung 401 (Routen automatisch aus der App ermitteln); falsches Passwort 401; richtiges Passwort öffnet die Routen
-* [ ] Step 3.2: Admin-Oberflächen auf die Anmeldung umstellen
+* [x] Step 3.2: Admin-Oberflächen auf die Anmeldung umstellen
   * `public/3v3/js/admin.js`, `public/5v5/minis5_admin.js`, `public/config.html`: Overlay ruft die Anmeldung auf, 401 blendet es wieder ein
   * `public/festival/g1/admin.html`, `public/festival/g2/admin.html`, `public/festival/admin.js`: Overlay ergänzen
   * `public/admin_password.js` löschen, Passwort aus `public/3v3/admin.html` und `public/config.html` entfernen
@@ -162,14 +162,15 @@ Unabhängig von Phase 2, setzt Phase 1 voraus. Abhängig von PD-01.
 * [ ] Step 3.3: Passwort wechseln
   * Das bisherige Passwort steht in der Git-Historie und wurde öffentlich ausgeliefert; neues Passwort nur als Umgebungsvariable im Deployment setzen
   * Aufgabe für den Betreiber, kein Code
-* [ ] Step 3.4: HTML-Filter (F-04)
+* [x] Step 3.4: HTML-Filter (F-04)
   * In den vier unter F-04 genannten Skripten Teamnamen über `textContent` oder DOM-Knoten setzen; Inline-`onclick` in `public/festival/admin.js` durch Listener ersetzen
   * Serverseitig Teamnamen kürzen und auf eine Höchstlänge begrenzen
   * Test (E2E): Ein Teamname mit HTML-Tags erscheint als Text, es entsteht kein zusätzliches Element
-* [ ] Step 3.5: Herkunft einschränken
+* [x] Step 3.5: Herkunft einschränken
   * `server.js`: CORS und Socket-Herkunft auf die eigene Herkunft begrenzen, weitere Herkünfte per Umgebungsvariable
 * [ ] Step 3.6: Phase validieren
   * `npm test` grün; Anmeldung, Abmeldung und alle Admin-Aktionen je Modul von Hand geprüft
+  * Anmeldung, Abmeldung und ausgewählte Admin-Aktionen je Modul im lokalen Browser geprüft; vollständige Generalprobe bleibt offen.
 
 ### [ ] Implementation Phase 4: End-to-End-Tests und CI
 

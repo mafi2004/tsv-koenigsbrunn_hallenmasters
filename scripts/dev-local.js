@@ -15,6 +15,8 @@ if (!relativeDbPath || relativeDbPath === '..' || relativeDbPath.startsWith(`..$
 fs.mkdirSync(dataDir, { recursive: true });
 process.env.DATA_DIR = dataDir;
 process.env.DB_PATH = dbPath;
+const usingDefaultPassword = !process.env.ADMIN_PASSWORD;
+process.env.ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'lokal-nur-entwicklung';
 
 const { app, server } = require('../server');
 const db = require('../db');
@@ -29,6 +31,7 @@ db.ready.then(() => {
     console.log(`Lokaler Server: http://127.0.0.1:${server.address().port}`);
     console.log(`Datenbank: ${process.env.DB_PATH}`);
     console.log(`Datenverzeichnis: ${dataDir}`);
+    if (usingDefaultPassword) console.log('Lokales Entwicklungspasswort: lokal-nur-entwicklung');
   });
 }).catch((error) => {
   console.error('Datenbankinitialisierung fehlgeschlagen:', error);

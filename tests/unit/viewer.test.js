@@ -76,6 +76,23 @@ test('3v3-Admin überspringt beendete Gruppen beim Weiterschalten', () => {
   }
 });
 
+test('3v3-Admin übernimmt Zeitplanänderungen über Socket.IO', () => {
+  const dom = loadViewer('<button id="btnReseedGroups"></button><input id="sched-time"><input id="sched-dur"><input id="sched-break">',
+    ['3v3', 'js', 'admin.js']);
+  const handlers = {};
+  dom.window.io = () => ({ on: (event, handler) => { handlers[event] = handler; } });
+  try {
+    dom.window.initSocket();
+    handlers['meta:updated']({ yearLabel: 'U10', schedule: { timeHHMM: '09:00', dur: 10, brk: 0 } });
+    expect(dom.window.document.getElementById('sched-time').value).toBe('09:00');
+    expect(dom.window.document.getElementById('sched-dur').value).toBe('10');
+    expect(dom.window.document.getElementById('sched-break').value).toBe('0');
+    expect(JSON.parse(dom.window.localStorage.getItem('admin.schedule.v2'))).toEqual({ timeHHMM: '09:00', dur: 10, brk: 0 });
+  } finally {
+    dom.window.close();
+  }
+});
+
 test('5v5-Viewer behält die Reihenfolge über Mitternacht bei', () => {
   const dom = loadViewer('<div id="tilesContainer"></div>', ['5v5', 'minis5_viewer.js']);
   try {
