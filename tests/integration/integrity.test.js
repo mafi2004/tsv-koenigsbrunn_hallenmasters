@@ -180,6 +180,68 @@ test('defekte und alte Snapshots werden sicher behandelt', async () => {
   });
 });
 
+test('Sicherungsdatei stellt nach Datenverlust alle Module wieder her', async () => {
+  await run(`INSERT INTO teams (id, name, groupName, mode, wins, field) VALUES
+    (1, 'Anna', 'A', '3v3', 0, 0), (2, 'Berta', 'A', '3v3', 0, 0), (3, 'Festival', NULL, 'g1', 4, 2)`);
+  await run(`INSERT INTO matches (id, teamA, teamB, groupName, round, field, winner, plannedStart, mode)
+    VALUES (1, 1, 2, 'A', 2, 1, 1, '09:00', '3v3')`);
+  await run(`INSERT INTO match_history (groupName, round, field, teamA, teamB, winner, mode)
+    VALUES ('A', 1, 1, 1, 2, 2, '3v3')`);
+  const settings = { viewerTitle: 'Turnier 2027', viewerDate: '2027', yearLabel: 'U10' };
+  await server.agent.patch('/api/meta/settings').send(settings).expect(200);
+  const backup = (await server.agent.get('/api/adminOps/backup').expect(200)).body;
+
+  await server.agent.post('/admin/reset-all').expect(200);
+  await server.agent.patch('/api/meta/settings')
+    .send({ viewerTitle: 'Leer', viewerDate: 'Leer', yearLabel: '' }).expect(200);
+  expect(await all(`SELECT id FROM teams`)).toEqual([]);
+
+  const socket = connect(server.baseUrl + '/festival_g1', { reconnection: false });
+  try {
+    await new Promise((resolve, reject) => {
+      socket.once('connect', resolve);
+      socket.once('connect_error', reject);
+    });
+    const reload = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Ereignis zum Neuladen fehlt')), 1500);
+      socket.once('reset-all', () => { clearTimeout(timer); resolve(); });
+    });
+    await server.agent.post('/api/adminOps/restore').send(backup).expect(200);
+    await reload;
+  } finally {
+    socket.disconnect();
+  }
+  expect(await all(`SELECT id, name, mode, wins, field FROM teams ORDER BY id`)).toEqual([
+    { id: 1, name: 'Anna', mode: '3v3', wins: 0, field: 0 },
+    { id: 2, name: 'Berta', mode: '3v3', wins: 0, field: 0 },
+    { id: 3, name: 'Festival', mode: 'g1', wins: 4, field: 2 }
+  ]);
+  expect(await all(`SELECT round, winner FROM matches`)).toEqual([{ round: 2, winner: 1 }]);
+  expect(await all(`SELECT round, winner FROM match_history`)).toEqual([{ round: 1, winner: 2 }]);
+  expect((await server.agent.get('/api/meta').expect(200)).body).toMatchObject(settings);
+});
+
+test('Sicherung lehnt fremde Dateien ab und akzeptiert große Sicherungen', async () => {
+  await run(`INSERT INTO teams (id, name, mode) VALUES (1, 'Bleibt', '3v3')`);
+  const rejected = [
+    { meta: { yearLabel: 'U10' }, teams: [{ name: 'Turnierdatei', groupName: 'A' }] },
+    { teams: [{ id: 2, name: null, mode: '3v3' }], matches: [], group_state: [] },
+    { teams: [{ id: 2, name: { text: 'Objekt' }, mode: '3v3' }], matches: [], group_state: [] }
+  ];
+  for (const body of rejected) {
+    await server.agent.post('/api/adminOps/restore').send(body).expect(400);
+  }
+  expect(await all(`SELECT name FROM teams`)).toEqual([{ name: 'Bleibt' }]);
+
+  const teams = Array.from({ length: 1500 }, (_, index) => ({
+    id: index + 1, name: `Team ${index} ${'x'.repeat(70)}`, groupName: 'A', mode: '3v3'
+  }));
+  expect(JSON.stringify(teams).length).toBeGreaterThan(100 * 1024);
+  await server.agent.post('/api/adminOps/restore')
+    .send({ teams, matches: [], group_state: [] }).expect(200);
+  expect(await all(`SELECT COUNT(*) AS count FROM teams`)).toEqual([{ count: 1500 }]);
+});
+
 test('Komplett-Reset entfernt Festival-Metadaten', async () => {
   await server.agent.post('/api/festival/g1/meta').send({ ageGroup: 'U8' }).expect(200);
   await server.agent.post('/admin/reset-all').expect(200);

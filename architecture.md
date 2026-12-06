@@ -68,6 +68,14 @@ ersetzt diese Daten für alle Modi, nicht nur für die 3v3-Oberfläche, über di
 sie ausgelöst wird. Admin-Operationsprotokoll und Snapshot-Index sind nicht
 Bestandteil des Snapshot-Inhalts.
 
+Snapshots liegen auf dem Server und gehen ohne dauerhaften Speicher mit ihm
+verloren. Deshalb liefert `GET /api/adminOps/backup` dieselben Daten im
+Snapshot-Format als Sicherung, die der Browser als Datei speichert.
+`POST /api/adminOps/restore` spielt eine solche Datei transaktional wieder
+ein und sendet anschließend `reset-all` an alle Namespaces, damit geöffnete
+Seiten neu laden. Beide Routen erfordern eine Admin-Sitzung; die Oberfläche
+dafür liegt in der allgemeinen Konfiguration der Startseite.
+
 ## Security: Zugriff und Vertrauensgrenzen
 
 ### Berechtigungen
@@ -136,11 +144,19 @@ Entwicklungsserver `npm run dev:local` bindet an `127.0.0.1` und nutzt
 standardmäßig `.local`. Der Seed und die Browser-Tests sind für isolierte
 Testdaten bestimmt, nicht für das laufende Turnier.
 
+Das Render-Deployment läuft im kostenlosen Tarif. HTTPS wird dort vom Proxy
+bereitgestellt; der Server benötigt deshalb `TRUST_PROXY=1`. Der Tarif bietet
+keinen dauerhaften Speicher: Datenbank und Snapshots gehen verloren, wenn der
+Dienst nach 15 Minuten ohne Anfrage schlafen gelegt, neu bereitgestellt oder
+neu gestartet wird. Die Sicherungsdatei gleicht das aus, schützt aber nur den
+Stand des letzten Downloads.
+
 Vor einem produktiven Einsatz müssen folgende Punkte geklärt werden:
 
-* Tatsächliche Render-Konfiguration, persistenter Speicher und HTTPS
+* Bezahlter Tarif mit dauerhaftem Speicher oder anderes Hosting, falls der
+  Datenverlust im kostenlosen Tarif nicht tragbar ist
 * Gesicherter Passwortwechsel und Zugriff für die Vertretung
-* Externe Sicherung und geprobte Wiederherstellung inklusive Snapshot-Pfaden
+* Geprobtes Einspielen einer Sicherungsdatei in der tatsächlichen Umgebung
 * Erster erfolgreicher GitHub-Actions-Lauf und Probe-Deployment
 * Verbleibende Abhängigkeitsbefunde und geeignete Aktualisierungsstrategie
 * Generalprobe der Admin-Aktionen sowie systematische Prüfungen für kleine

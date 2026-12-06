@@ -13,10 +13,43 @@
 const express = require('express');
 const db = require('../db');
 const fs = require('fs');
-const { restoreFromSnapshot, makeSnapshot } = require('../utils/recovery');
+const { restoreFromSnapshot, makeSnapshot, readSnapshotData, restoreSnapshotData } = require('../utils/recovery');
 
-module.exports = (io3, io5) => {
+module.exports = (io3, io5, allNamespaces = [io3, io5]) => {
   const router = express.Router();
+
+  // ---------------------------------------------------------------------------
+  // GET /api/adminOps/backup
+  // Liefert die Turnierdaten aller Module als Sicherung im Snapshot-Format.
+  // Die Daten werden nicht auf dem Server abgelegt.
+  // ---------------------------------------------------------------------------
+  router.get('/backup', async (req, res) => {
+    try {
+      const data = await readSnapshotData(db);
+      res.set('Cache-Control', 'no-store');
+      res.json(data);
+    } catch (e) {
+      res.status(500).json({ ok: false, error: e.message });
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // POST /api/adminOps/restore
+  // Spielt eine zuvor heruntergeladene Sicherung ein und ersetzt die
+  // Turnierdaten aller Module.
+  // Socket-Event:
+  //   reset-all an alle Namespaces, damit offene Seiten neu laden
+  // ---------------------------------------------------------------------------
+  router.post('/restore', express.json({ limit: '2mb' }), async (req, res) => {
+    try {
+      await restoreSnapshotData(db, req.body);
+      for (const namespace of allNamespaces) namespace.emit('reset-all');
+      res.json({ ok: true });
+    } catch (error) {
+      const invalid = ['INVALID_SNAPSHOT', 'SQLITE_CONSTRAINT', 'SQLITE_MISMATCH'].includes(error.code);
+      res.status(invalid ? 400 : 500).json({ ok: false, error: error.message });
+    }
+  });
 
   // ---------------------------------------------------------------------------
   // GET /api/adminOps/ops?limit=200

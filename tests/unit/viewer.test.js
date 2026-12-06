@@ -114,6 +114,25 @@ test('Logos unterstützen SVG, JPEG und beide Unicode-Schreibweisen', () => {
   }
 });
 
+test.each([
+  'TSV Gersthofen AuxPro 1',
+  'FSV Großaitingen 1',
+  'FC Gerolsbach 1'
+])('Logo für %s stimmt exakt mit einem vorhandenen Dateinamen überein', team => {
+  const dom = new JSDOM('', { url: 'http://localhost', runScripts: 'outside-only' });
+  dom.window.eval(fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'viewer-logos.js'), 'utf8'));
+  try {
+    const files = new Set(fs.readdirSync(path.join(__dirname, '..', '..', 'public', 'logos')));
+    const logo = dom.window.createTeamLogo(team);
+    while (!logo.hidden && !files.has(decodeURIComponent(logo.getAttribute('src').slice('/logos/'.length)))) {
+      logo.dispatchEvent(new dom.window.Event('error'));
+    }
+    expect(logo.hidden).toBe(false);
+  } finally {
+    dom.window.close();
+  }
+});
+
 test('3v3-Admin überspringt beendete Gruppen beim Weiterschalten', () => {
   const dom = loadViewer('<button id="btnReseedGroups"></button>', ['3v3', 'js', 'admin.js'],
     '\nwindow.setTestMatches = value => { MATCHES = value; };');

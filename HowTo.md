@@ -11,15 +11,19 @@ Repositorys sicher und für die Vertretung zugänglich hinterlegt werden:
 
 * Adresse des tatsächlich verwendeten Servers und Zugang zum Hosting
 * Admin-Passwort und zuständige Kontaktperson für technische Probleme
-* Speicherorte von Datenbank, Snapshots und externen Sicherungen
+* Speicherorte von Datenbank, Snapshots und heruntergeladenen Sicherungsdateien
 * Vorgehen zum Neustart und zur Wiederherstellung beim tatsächlichen Hosting
 * Turniermodus, Teams, Gruppeneinteilung, Startzeiten und Felder
 
-Passwörter gehören nicht in dieses Dokument oder in Git. Ob das vorhandene
-Render-Deployment dauerhaften Speicher verwendet, ist noch nicht geprüft.
-Ohne diese Prüfung sind Daten nach Neustart oder Deployment möglicherweise
-verloren. Eine Vertretung sollte die Wiederherstellung vorab mit Testdaten
-üben.
+Passwörter gehören nicht in dieses Dokument oder in Git.
+
+> [!WARNING]
+> Das Render-Deployment läuft im kostenlosen Tarif ohne dauerhaften Speicher.
+> Datenbank und Snapshots gehen verloren, wenn der Dienst 15 Minuten keine
+> Anfrage erhält, neu bereitgestellt oder neu gestartet wird. Lade deshalb
+> regelmäßig eine Sicherungsdatei herunter, wie im Abschnitt zur
+> Datensicherung beschrieben. Eine Vertretung sollte das Einspielen vorab
+> mit Testdaten üben.
 
 ## Vorbereitungscheck
 
@@ -33,8 +37,8 @@ verloren. Eine Vertretung sollte die Wiederherstellung vorab mit Testdaten
    Turnier Testdaten und entferne diese nur nach Absprache.
 4. Prüfe, ob Uhrzeiten, Teams, Gruppen und Felder stimmen. Kontrolliere die
    QR-Codes mit einem anderen Gerät.
-5. Erstelle vor größeren Änderungen einen Snapshot und eine externe Sicherung,
-   wie im Abschnitt zur Datensicherung beschrieben.
+5. Erstelle vor größeren Änderungen einen Snapshot und lade eine
+   Sicherungsdatei herunter, wie im Abschnitt zur Datensicherung beschrieben.
 
 Die öffentlichen Viewer benötigen kein Passwort. Die Admin-Adresse und das
 Passwort sind nur für berechtigte Personen bestimmt. Für den öffentlichen
@@ -148,12 +152,72 @@ muss es im Code angepasst werden.
 
 ## Datensicherung und Wiederherstellung
 
+### Sicherungsdatei herunterladen und einspielen
+
+Die Sicherungsdatei ist der einzige Schutz vor Datenverlust, wenn der Server
+keinen dauerhaften Speicher hat. Sie enthält dieselben Turnierdaten aller
+Module wie ein Snapshot, liegt aber auf deinem Gerät statt auf dem Server.
+
+1. Öffne auf der Startseite **Allgemeine Konfiguration** und melde dich an.
+2. Wähle **Sicherung herunterladen**. Der Browser speichert eine Datei mit
+   dem Namen `hallenmasters-sicherung-`, dem Zeitpunkt und der Endung `.json`.
+3. Bewahre die Datei außerhalb des Servers auf, am besten zusätzlich auf
+   einem zweiten Gerät.
+
+Lade während des Turniers nach jeder abgeschlossenen Runde und nach jeder
+größeren Änderung eine neue Sicherung herunter. Ergebnisse, die nach der
+letzten Sicherung eingetragen wurden, sind bei einem Datenverlust weg.
+
+So spielst du eine Sicherung ein:
+
+1. Öffne **Allgemeine Konfiguration**, wähle unter **Sicherungsdatei
+   einspielen** die neueste Datei aus und wähle **Sicherung einspielen**.
+2. Prüfe im Bestätigungsdialog den Zeitpunkt der Sicherung und bestätige.
+3. Kontrolliere Titel, Teams, Spiele und Viewer aller betroffenen Module.
+
+Das Einspielen ersetzt die Turnierdaten aller Module durch den Stand der
+Datei. Geöffnete Admin- und Viewer-Seiten laden danach automatisch neu.
+Dateien aus dem 3v3-Turnierexport oder dem 5v5-Teamexport sind keine
+Sicherungen und werden abgelehnt.
+
+### Betrieb auf Render im kostenlosen Tarif
+
+Der kostenlose Tarif legt den Dienst nach 15 Minuten ohne Anfrage schlafen.
+Der nächste Aufruf weckt ihn wieder; das dauert etwa eine Minute. Nach dem
+Einschlafen, nach jedem Deployment und nach jedem Neustart startet der
+Server mit einer leeren Datenbank. Render kann den Dienst jederzeit neu
+starten.
+
+Für den Turniertag gilt deshalb:
+
+1. Öffne die Startseite rechtzeitig vor Turnierbeginn und warte, bis sie
+   geladen ist.
+2. Spiele die vorbereitete Sicherungsdatei ein, oder trage Titel, Datum und
+   Teams neu ein. Vorab eingegebene Daten sind nach einer Pause von mehr als
+   15 Minuten nicht mehr vorhanden.
+3. Lass auf einem Gerät, das nicht in den Ruhezustand geht, einen 3v3-Viewer
+   geöffnet. Er fragt alle 30 Sekunden Daten ab. Solange Anfragen eingehen,
+   legt Render den Dienst nach eigenen Angaben nicht schlafen.
+4. Lade nach jeder Runde eine Sicherung herunter.
+5. Fehlen plötzlich alle Teams oder verlangt die Admin-Seite eine neue
+   Anmeldung, wurde der Dienst vermutlich neu gestartet. Melde dich an,
+   spiele die neueste Sicherung ein und trage fehlende Ergebnisse nach.
+
+Im Render-Dashboard stehen die Umgebungsvariablen unter **Environment**.
+`ADMIN_PASSWORD` enthält das Admin-Passwort. `TRUST_PROXY` muss den Wert `1`
+haben, sonst lehnt der Server Anmeldungen mit `Herkunft nicht erlaubt` ab.
+Wird eine Änderung dort mit Deployment gespeichert, startet der Dienst neu
+und die Daten sind leer.
+
+Ein bezahlter Render-Tarif mit Persistent Disk vermeidet den Datenverlust.
+`DB_PATH` und `DATA_DIR` müssen dann auf den Mount-Pfad der Disk zeigen.
+
 ### Snapshot erstellen
 
 1. Öffne in der 3v3-Admin-Seite **Recovery & Snapshots**.
 2. Wähle **Snapshot jetzt erstellen** und kontrolliere die Erfolgsmeldung.
-3. Sichere zusätzlich die Datenbank und das Snapshot-Verzeichnis außerhalb
-   des Server-Dateisystems und außerhalb des Git-Checkouts.
+3. Lade zusätzlich eine Sicherungsdatei herunter. Snapshots liegen auf dem
+   Server und gehen ohne dauerhaften Speicher mit ihm verloren.
 
 Ein Snapshot enthält Turnierdaten aus allen Modulen einschließlich Spielen,
 Historie und Einstellungen. Eine Wiederherstellung überschreibt diese Daten
@@ -162,6 +226,10 @@ Admin-Operationen und die Liste der Snapshot-Einträge sind nicht Teil dieses
 Turnierdaten-Snapshots.
 
 ### Externe Sicherung
+
+Dieser Weg setzt Dateizugriff auf den Server voraus. Auf Render im
+kostenlosen Tarif gibt es diesen Zugriff nicht; verwende dort die
+Sicherungsdatei.
 
 Der Standard für `npm start` ist die Datei `tournament.db` im
 Arbeitsverzeichnis und das Verzeichnis `logs/snapshots`. Abweichende
@@ -188,7 +256,8 @@ und bestätige die Wiederherstellung. Prüfe danach Teams, Spiele, Einstellungen
 und Viewer aller betroffenen Module. Beim Komplett-Reset werden die
 Snapshot-Einträge in der Datenbank gelöscht; vorhandene Snapshot-Dateien
 allein erscheinen danach nicht automatisch wieder in der Auswahl. Eine
-externe Sicherung von Datenbank und Dateien ist deshalb erforderlich.
+Sicherungsdatei oder eine externe Sicherung von Datenbank und Dateien ist
+deshalb erforderlich.
 
 ## Reset und Fehlerbehebung
 
@@ -204,7 +273,9 @@ den Admin-Seiten löschen ebenfalls bestehende Spieldaten.
 
 * Anmeldung fehlgeschlagen: Prüfe die gewählte Serveradresse und verwende das
   für diesen Server gesetzte Passwort. Nach fünf Fehlversuchen kann die
-  Anmeldung für bis zu 15 Minuten gesperrt sein.
+  Anmeldung für bis zu 15 Minuten gesperrt sein. Meldet die Seite
+  `Herkunft nicht erlaubt`, fehlt beim Hosting die Umgebungsvariable
+  `TRUST_PROXY=1`.
 * Viewer aktualisiert sich nicht: Prüfe die Netzwerkverbindung und die
   Serveradresse, lade die Seite neu und kontrolliere die Änderung in der
   Admin-Seite. Bei anhaltendem Fehler technische Betreuung kontaktieren.
@@ -212,7 +283,9 @@ den Admin-Seiten löschen ebenfalls bestehende Spieldaten.
   richtigen Dienst nur nach dem vereinbarten Betriebsverfahren neu. Danach
   Anmeldung und Datenbestand kontrollieren.
 * Daten fehlen: Keine neuen Testdaten anlegen und keinen Reset ausführen.
-  Informiere die technische Betreuung und prüfe die externe Sicherung.
+  Auf Render deutet das auf einen Neustart des Dienstes hin; spiele dann die
+  neueste Sicherungsdatei ein. Informiere sonst die technische Betreuung und
+  prüfe die externe Sicherung.
 
 ## Lokaler Testbetrieb
 

@@ -30,6 +30,8 @@ Viewer-Daten sind ohne Anmeldung lesbar. Änderungen, Reset, Historie und
 Recovery erfordern eine Admin-Sitzung.
 Die Startseite bietet eine passwortgeschützte allgemeine Konfiguration für
 den gemeinsamen Viewer-Titel, das Viewer-Datum und das 3v3-Jahrgangslabel.
+Dort lässt sich außerdem eine Sicherungsdatei mit den Turnierdaten aller
+Module herunterladen und wieder einspielen.
 
 | Bereich | Routen oder Namespace |
 |---|---|
@@ -202,24 +204,30 @@ Bereits lokal vorhandene Dateien bleiben beim Entfernen aus Git erhalten.
 Ältere Git-Commits können weiterhin Kopien enthalten.
 
 > [!WARNING]
-> Der dauerhafte Speicher der Render-Instanz ist noch nicht geprüft. Ohne
-> dauerhaften Datenträger können Datenbank und Snapshots bei Neustart oder
-> Neu-Deployment verloren gehen. Ein Git-Update kann bisher versionierte
-> Datenbank- und Snapshot-Dateien im Ziel-Checkout entfernen. Sichere sie vor
-> dem Update außerhalb des Checkouts und richte dauerhaften Speicher ein.
+> Das Render-Deployment läuft im kostenlosen Tarif ohne dauerhaften
+> Datenträger. Datenbank und Snapshots gehen verloren, wenn der Dienst nach
+> 15 Minuten ohne Anfrage schlafen gelegt, neu bereitgestellt oder neu
+> gestartet wird. Die Sicherungsdatei aus der allgemeinen Konfiguration der
+> Startseite ist dort der einzige Schutz. Der Ablauf steht in der
+> [Betriebsanleitung](./HowTo.md).
 
-Vor einem Deployment:
+Ein Git-Update kann bisher versionierte Datenbank- und Snapshot-Dateien in
+einem bestehenden Checkout entfernen. Sichere sie vor dem Update außerhalb
+des Checkouts.
 
-1. Im Render-Dashboard prüfen, ob ein dauerhafter Datenträger eingebunden ist.
-   `DB_PATH` und `DATA_DIR` müssen auf geeignete Speicherorte dort zeigen.
-2. Vorhandene Turnierdaten und Snapshots sichern und einen Wiederherstellungstest
-   durchführen. Daten nicht durch eine leere neue Datenbank ersetzen.
-3. Ein neues `ADMIN_PASSWORD` und HTTPS konfigurieren. Hinter einem
-   vertrauenswürdigen Reverse-Proxy bei Bedarf `TRUST_PROXY=1` setzen.
+Für das Deployment auf Render:
+
+1. Unter **Environment** `ADMIN_PASSWORD` und `TRUST_PROXY=1` setzen. Ohne
+   `TRUST_PROXY=1` lehnt der Server Anmeldungen hinter dem HTTPS-Proxy von
+   Render mit `Herkunft nicht erlaubt` ab.
+2. Vor jedem Deployment eine Sicherungsdatei herunterladen und danach wieder
+   einspielen. Ein Deployment startet mit leerer Datenbank.
+3. Für dauerhafte Daten einen bezahlten Tarif mit Persistent Disk verwenden.
+   `DB_PATH` und `DATA_DIR` müssen dann auf den Mount-Pfad der Disk zeigen.
 4. Zeitzone und SQLite-Installation in der tatsächlichen Umgebung prüfen.
    Ein Quelltext-Build ist nur bei Bedarf zu aktivieren.
-5. Nach einem Neustart kontrollieren, dass die Daten erhalten bleiben und die
-   Anmeldung funktioniert.
+5. Nach einem Neustart kontrollieren, dass die Anmeldung funktioniert und die
+   erwarteten Daten vorhanden sind.
 
 Die öffentlichen Viewer benötigen keine Anmeldung. Admin-Sitzungen werden bei
 einem Serverneustart ungültig.

@@ -89,6 +89,9 @@ die passenden Module öffnen.
 
     .settings summary { cursor: pointer; font-weight: 700; }
     .settings form:not([hidden]) { display: grid; gap: .6rem; margin-top: 1rem; }
+    .backup:not([hidden]) { display: grid; gap: .6rem; margin-top: 1.5rem; }
+    .backup h3, .backup p { margin: 0; }
+    .backup p { color: #9ca3af; font-size: .9rem; }
     .settings input { box-sizing: border-box; width: 100%; padding: .5rem; }
     .settings button { padding: .5rem; cursor: pointer; }
     .settingsMessage { color: #e5e7eb; }
@@ -195,7 +198,7 @@ die passenden Module öffnen.
   <main>
     <details class="settings" id="settingsPanel">
       <summary>Allgemeine Konfiguration</summary>
-      <p>Turniertitel und Datum für beide Hallen-Viewer sowie das 3v3-Jahrgangslabel.</p>
+      <p>Turniertitel und Datum für beide Hallen-Viewer, das 3v3-Jahrgangslabel sowie die Datensicherung.</p>
       <form id="settingsLogin" hidden>
         <label for="settingsPassword">Admin-Passwort</label>
         <input id="settingsPassword" type="password" autocomplete="current-password" required>
@@ -211,6 +214,15 @@ die passenden Module öffnen.
         <button type="submit">Konfiguration speichern</button>
         <button type="button" id="settingsLogout">Abmelden</button>
       </form>
+      <div id="backupSection" class="backup" hidden>
+        <h3>Datensicherung</h3>
+        <p>Die Sicherungsdatei enthält die Turnierdaten aller Module. Ohne dauerhaften
+          Serverspeicher gehen die Daten bei einem Neustart verloren.</p>
+        <button type="button" id="backupDownload">Sicherung herunterladen</button>
+        <label for="backupFile">Sicherungsdatei einspielen</label>
+        <input id="backupFile" type="file" accept=".json,application/json">
+        <button type="button" id="backupRestore">Sicherung einspielen</button>
+      </div>
       <p class="settingsMessage" id="settingsMessage" role="status" aria-live="polite"></p>
     </details>
 
