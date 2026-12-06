@@ -20,9 +20,12 @@ afterAll(async () => {
 
 test('Viewer bleibt öffentlich, History und Administration sind geschützt', async () => {
   await request(server.app).get('/api/matches').expect(200);
+  await request(server.app).get('/api/teams/statistics').expect(200);
   await request(server.app).get('/api/festival/g1/teams').expect(200);
   await request(server.app).get('/api/history/batches').expect(401);
   await request(server.app).get('/api/adminOps/snapshots').expect(401);
+  await request(server.app).patch('/api/meta/settings')
+    .send({ viewerTitle: 'Test', viewerDate: '2027', yearLabel: 'U10' }).expect(401);
 });
 
 test('Anmeldung schützt Sitzungs-Cookie und Abmeldung widerruft es', async () => {

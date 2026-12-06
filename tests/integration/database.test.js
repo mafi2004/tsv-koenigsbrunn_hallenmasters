@@ -123,7 +123,7 @@ test('migriert Festival-Metadaten einmalig und überschreibt spätere Änderunge
     const db = require('./db');
     db.ready.then(() => db.all("SELECT mode, settings FROM festival_meta ORDER BY mode", (err, rows) => {
       if (err) throw err;
-      db.get("SELECT yearLabel FROM tournament_meta WHERE id=1", (error, meta) => {
+      db.get("SELECT yearLabel, viewerTitle, viewerDate FROM tournament_meta WHERE id=1", (error, meta) => {
         if (error) throw error;
         console.log(JSON.stringify({ rows, meta }));
         db.close();
@@ -137,13 +137,17 @@ test('migriert Festival-Metadaten einmalig und überschreibt spätere Änderunge
   expect(first.status).toBe(0);
   const migrated = JSON.parse(first.stdout.trim().split('\n').pop());
   expect(migrated.meta.yearLabel).toBeNull();
+  expect(migrated.meta).toMatchObject({
+    viewerTitle: '3. Königsbrunner Mini‑Fußball Hallenmasters', viewerDate: '21./22.02.2026'
+  });
   expect(migrated.rows.map(row => [row.mode, JSON.parse(row.settings).ageGroup])).toEqual([['g1', 'U8'], ['g2', 'U9']]);
   const existing = new sqlite3.Database(dbPath);
   await new Promise((resolve, reject) => existing.run(
     `UPDATE festival_meta SET settings=? WHERE mode='g1'`, [JSON.stringify({ ageGroup: 'U10' })],
     error => error ? reject(error) : resolve()));
   await new Promise((resolve, reject) => existing.run(
-    `UPDATE tournament_meta SET yearLabel=? WHERE id=1`, [label],
+    `UPDATE tournament_meta SET yearLabel=?, viewerTitle=?, viewerDate=? WHERE id=1`,
+    [label, 'Turnier 2027', '2027'],
     error => error ? reject(error) : resolve()));
   await new Promise((resolve, reject) => existing.close(error => error ? reject(error) : resolve()));
   const second = start();
@@ -151,4 +155,5 @@ test('migriert Festival-Metadaten einmalig und überschreibt spätere Änderunge
   const afterRestart = JSON.parse(second.stdout.trim().split('\n').pop());
   expect(JSON.parse(afterRestart.rows[0].settings).ageGroup).toBe('U10');
   expect(afterRestart.meta.yearLabel).toBe(label);
+  expect(afterRestart.meta).toMatchObject({ viewerTitle: 'Turnier 2027', viewerDate: '2027' });
 });

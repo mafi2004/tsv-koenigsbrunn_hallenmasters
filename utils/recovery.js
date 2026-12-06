@@ -129,7 +129,7 @@ async function restoreFromSnapshot(db, snapPath) {
     matches: ['id', 'teamA', 'teamB', 'groupName', 'round', 'field', 'scoreA', 'scoreB', 'winner', 'plannedStart', 'mode'],
     group_state: ['groupName', 'lastRound'],
     match_history: ['id', 'batchId', 'groupName', 'round', 'field', 'teamA', 'teamB', 'scoreA', 'scoreB', 'winner', 'plannedStart', 'originalMatchId', 'mode', 'archivedAt'],
-    tournament_meta: ['id', 'yearLabel', 'timeHHMM', 'dur', 'brk', 'updatedAt'],
+    tournament_meta: ['id', 'yearLabel', 'timeHHMM', 'dur', 'brk', 'updatedAt', 'viewerTitle', 'viewerDate'],
     festival_meta: ['mode', 'settings', 'updatedAt']
   };
   if (!data || typeof data !== 'object' || Array.isArray(data)) {

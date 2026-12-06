@@ -45,10 +45,29 @@ Betrieb muss HTTPS eingerichtet sein.
 Wähle auf der Startseite den passenden Modus und dort die Admin-Seite. Die
 Viewer-Seite ist für Zuschauer gedacht.
 
+### Allgemeine Konfiguration
+
+1. Öffne auf der Startseite **Allgemeine Konfiguration** und melde dich mit
+   dem Admin-Passwort an.
+2. Trage den Viewer-Titel und das Datum ein, zum Beispiel
+   `20./21.02.2027`. Beide Angaben gelten für die Kopfbereiche der 3v3- und
+   5v5-Viewer.
+3. Trage bei Bedarf das 3v3-Jahrgangslabel ein und wähle
+   **Konfiguration speichern**. Das Label wird weiterhin im 3v3-Viewer und
+   in der 3v3-Verwaltung angezeigt.
+4. Prüfe beide Viewer. Melde dich auf der Startseite wieder ab, wenn du
+   keine Admin-Aktionen mehr ausführst.
+
+Titel, Datum und Jahrgang werden serverseitig gespeichert. Eine
+Snapshot-Wiederherstellung kann diese Angaben auf einen früheren Stand
+zurücksetzen. Der Komplett-Reset löscht das Jahrgangslabel, behält aber
+Titel und Datum. Eine 3v3-Turnierdatei kann beim Import das Jahrgangslabel
+ebenfalls ändern.
+
 ### 3v3
 
 1. Trage unter Teams jeweils sechs Teams für die Gruppen A, B und C ein.
-   Prüfe die Namen und das Jahrgangs-Label.
+   Prüfe die Namen und das zentral eingestellte Jahrgangslabel.
 2. Stelle unter Spiele im Zeitmanagement Startzeit, Spieldauer und Pause ein
    und speichere sie. Starte die Gruppen A, B und C.
 3. Trage nach jedem Spiel den Sieger ein. Prüfe die drei Spiele, die für die
@@ -60,6 +79,10 @@ Viewer-Seite ist für Zuschauer gedacht.
    Serveruhr und standardmäßig nach der Zeitzone `Europe/Berlin`.
 5. Trage die Sieger weiter ein und erzeuge die nächsten Runden bis zum Ende
    der sechsten Runde. Kontrolliere nach Änderungen den Viewer.
+
+Im 3v3-Viewer zeigt **Statistik** die Teams alphabetisch mit ihren Siegen.
+Die Anzahl umfasst aktuelle und archivierte Spiele und aktualisiert sich bei
+Ergebnisänderungen.
 
 Bei einer falschen Siegerauswahl in der zuletzt gespielten Runde kann unter
 **Historie** die Gruppe geladen und korrigiert werden. Anschließend baut
@@ -108,6 +131,16 @@ Viewer erreichbar ist.
 Der lokale Entwicklungsserver unter `127.0.0.1` ist nur auf demselben Rechner
 erreichbar. Ein QR-Code mit dieser Adresse funktioniert auf einem anderen
 Gerät nicht.
+
+Die Spielfeldkacheln zeigen Vereinslogos aus `public/logos` an. Lege weitere
+Logos dort als PNG-, SVG-, JPG- oder JPEG-Dateien ab: Der Dateiname entspricht
+dem Vereinsnamen in Kleinbuchstaben, mit Unterstrichen statt Leerzeichen oder
+Satzzeichen.
+Beispiel: `tsv_königsbrunn.png` für `TSV Königsbrunn`. Teams mit einer
+nachgestellten Nummer, etwa `TSV Königsbrunn 1` und `TSV Königsbrunn 2`,
+verwenden dasselbe Vereinslogo, sofern keine Datei für den vollständigen
+Teamnamen vorhanden ist. Fehlt ein Logo, wird nur der Teamname angezeigt.
+Für ein Deployment müssen die Logodateien ebenfalls bereitgestellt werden.
 
 Die QR-Codes auf den Festival-Viewern enthalten derzeit fest hinterlegte
 Render-Adressen. Prüfe auch dort das Ziel; bei einer anderen Serveradresse

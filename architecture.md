@@ -50,6 +50,9 @@ Die Modi `3v3`, `5v5`, `g1` und `g2` teilen Tabellen wie `teams` und
 `group_state`, `match_history`, `admin_ops`, `admin_snapshots`,
 `tournament_meta` und `festival_meta`. Festival-Einstellungen werden getrennt
 nach Modus gespeichert.
+Der gemeinsame Titel und das Datum für die Hallen-Viewer sowie das
+3v3-Jahrgangslabel liegen in `tournament_meta`. Sie werden über die
+passwortgeschützte Konfiguration auf der Startseite geändert.
 
 Eine Admin-Aktion sendet eine HTTP-Anfrage. Der Server validiert und speichert
 die Änderung und sendet je nach Aktion ein Socket.IO-Ereignis. Viewer laden
@@ -65,22 +68,50 @@ ersetzt diese Daten für alle Modi, nicht nur für die 3v3-Oberfläche, über di
 sie ausgelöst wird. Admin-Operationsprotokoll und Snapshot-Index sind nicht
 Bestandteil des Snapshot-Inhalts.
 
-## Zugriff und Vertrauensgrenzen
+## Security: Zugriff und Vertrauensgrenzen
 
-Öffentliche Viewer-Daten sind ohne Anmeldung lesbar. Schreibende API-Aufrufe,
-Reset, Historie und Wiederherstellung benötigen eine Admin-Sitzung. Der
-Server verlangt `ADMIN_PASSWORD`; Cookies sind `HttpOnly`, `SameSite=Lax`
-und bei erkanntem HTTPS `Secure`. Eine Sitzung gilt maximal acht Stunden.
-Sitzungen und die Begrenzung von fehlgeschlagenen Anmeldungen liegen im
-Prozessspeicher. Nach einem Neustart sind Sitzungen ungültig; mehrere
-Serverinstanzen teilen sie nicht.
+### Berechtigungen
+
+Die öffentlichen Viewer und ihre Daten sind ohne Anmeldung lesbar. Für
+schreibende API-Aufrufe, Reset, Historie und Wiederherstellung prüft der
+Server eine Admin-Sitzung. Die Admin-Seiten und die allgemeine Konfiguration
+auf der Startseite bieten dafür eine Anmeldung an. Die Admin-Oberfläche selbst
+ist öffentlich abrufbar; der Schutz der Aktionen erfolgt serverseitig.
+
+Alle berechtigten Personen verwenden dasselbe Passwort. Es gibt keine
+persönlichen Benutzerkonten oder Rollen; Änderungen lassen sich damit nicht
+einer bestimmten Person zuordnen.
+
+### Anmeldung und Sitzung
+
+Der Server erhält das Passwort beim Start über `ADMIN_PASSWORD`. Nach einer
+erfolgreichen Anmeldung über `/api/auth/login` legt er eine Sitzung im
+Prozessspeicher an. Der Browser erhält ein signiertes Cookie mit einer
+zufälligen Sitzungskennung, nicht mit dem Passwort. Der Server prüft das
+Cookie bei geschützten Anfragen. Es ist `HttpOnly`, `SameSite=Lax` und bei
+erkanntem HTTPS `Secure`.
+
+Die Sitzung kann für die Admin-Seiten derselben Serveradresse verwendet
+werden. Sie gilt höchstens acht Stunden und wird durch Logout oder einen
+Serverneustart ungültig. Mehrere Serverinstanzen teilen ihre Sitzungen nicht.
+Nach fünf fehlgeschlagenen Anmeldungen wird die betreffende IP-Adresse bis
+zum Ende des 15-Minuten-Zeitraums ab dem ersten Fehlversuch gesperrt. Auch
+dieser Zähler liegt im Prozessspeicher.
+
+### Betrieb und Herkunftsschutz
 
 Der Herkunftsschutz erlaubt standardmäßig dieselbe Origin. Zusätzliche
 Herkünfte werden über `ALLOWED_ORIGINS` konfiguriert. `TRUST_PROXY=1` darf
 nur hinter einem vertrauenswürdigen Reverse-Proxy gesetzt werden. Für den
 öffentlichen Betrieb sind HTTPS, ein neues Passwort und ein geeignetes
-Hosting erforderlich. Diese Beschreibung ersetzt keine umfassende
-Sicherheitsprüfung.
+Hosting erforderlich. Ob HTTPS beim tatsächlichen Hosting eingerichtet ist,
+muss dort geprüft werden.
+
+Der lokale Entwicklungsserver verwendet standardmäßig das Passwort
+`lokal-nur-entwicklung` und ist nur auf demselben Rechner erreichbar. Dieses
+Passwort ist nicht für den Turnierbetrieb geeignet. Das produktive Passwort
+gehört nicht in Git und muss für die Vertretung sicher hinterlegt werden.
+Diese Beschreibung ersetzt keine umfassende Sicherheitsprüfung.
 
 ## Schnittstellen
 

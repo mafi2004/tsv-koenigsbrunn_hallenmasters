@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const path = require('path');
 
 const password = process.env.E2E_BASE_URL ? process.env.E2E_ADMIN_PASSWORD : 'e2e-only-test-password';
 const schedule = { timeHHMM: '09:00', dur: 10, brk: 0 };
@@ -41,6 +42,174 @@ test('Admin-Seite verlangt eine Anmeldung', async ({ page }) => {
   const response = await page.request.post('/api/teams', { data: { name: 'Nicht angemeldet', groupName: 'A' } });
   expect(response.status()).toBe(401);
 });
+
+test('Startseite konfiguriert beide Viewer und stellt die Einstellungen per Snapshot wieder her', async ({ browser, baseURL, request }) => {
+  const initial = { viewerTitle: 'Vorher', viewerDate: '2026', yearLabel: 'U8' };
+  expect((await request.patch('/api/meta/settings', { data: initial })).ok()).toBeTruthy();
+  const snapshot = await post(request, '/api/adminOps/snapshot');
+  const snapshotPath = (await snapshot.json()).path;
+  const snapshots = await (await request.get('/api/adminOps/snapshots')).json();
+  const snapshotId = snapshots.find(item => item.path === snapshotPath).id;
+  const viewer3 = await openViewer(browser, baseURL, '/3v3/viewer');
+  const viewer5 = await openViewer(browser, baseURL, '/5v5/viewer.html');
+  const context = await browser.newContext({ baseURL });
+  const index = await context.newPage();
+  try {
+    await expect(viewer3).toHaveTitle(initial.viewerTitle);
+    await expect(viewer5).toHaveTitle(initial.viewerTitle);
+    await index.goto('/');
+    await expect(index.locator('a[href="/3v3/viewer"]')).toBeVisible();
+    await index.locator('#settingsPanel summary').click();
+    await expect(index.locator('#settingsLogin')).toBeVisible();
+    await index.locator('#settingsPassword').fill(password);
+    await index.locator('#settingsLogin button').click();
+    await expect(index.locator('#settingsForm')).toBeVisible();
+    await expect(index.locator('#settingsYear')).toHaveValue('U8');
+    await index.locator('#settingsTitle').fill('Hallenmasters <b>2027</b>');
+    await index.locator('#settingsDate').fill('20./21.02.2027');
+    await index.locator('#settingsYear').fill('U10');
+    await index.locator('#settingsForm button[type=submit]').click();
+    await expect(index.locator('#settingsMessage')).toContainText('gespeichert');
+    for (const viewer of [viewer3, viewer5]) {
+      await expect(viewer.locator('#viewerTitle')).toHaveText('Hallenmasters <b>2027</b>');
+      await expect(viewer).toHaveTitle('Hallenmasters <b>2027</b>');
+      await expect(viewer.locator('#viewerTitle b')).toHaveCount(0);
+      await expect(viewer.locator('#viewerDate')).toHaveText('20./21.02.2027');
+    }
+    await expect(viewer3.locator('#viewerYearLabel')).toHaveText('Jahrgang: U10');
+    await viewer5.reload();
+    await expect(viewer5.locator('#viewerTitle')).toHaveText('Hallenmasters <b>2027</b>');
+    await expect(viewer5).toHaveTitle('Hallenmasters <b>2027</b>');
+    await post(request, `/api/adminOps/recover/${snapshotId}`);
+    for (const viewer of [viewer3, viewer5]) {
+      await expect(viewer.locator('#viewerTitle')).toHaveText(initial.viewerTitle);
+      await expect(viewer).toHaveTitle(initial.viewerTitle);
+      await expect(viewer.locator('#viewerDate')).toHaveText(initial.viewerDate);
+    }
+    await expect(viewer3.locator('#viewerYearLabel')).toHaveText('Jahrgang: U8');
+  } finally {
+    await context.close();
+    await viewer3.close();
+    await viewer5.close();
+  }
+});
+
+for (const mode of ['3v3', '5v5']) {
+  test(`${mode}: vorhandene Stätzlinger und Gersthofer Logos werden geladen`, async ({ page }) => {
+    const game = {
+      id: 1, groupName: 'A', round: 1, field: 1, plannedStart: '09:00',
+      teamA: mode === '3v3' ? 'FC Stätzling' : 1,
+      teamB: mode === '3v3' ? 'TSV Gersthofen' : 2,
+      teamA_id: 1, teamB_id: 2, teamA_name: 'FC Stätzling',
+      teamB_name: 'TSV Gersthofen', winner: null
+    };
+    const api = mode === '3v3' ? '/api/matches' : '/api/minis5/matches';
+    await page.route(`**${api}`, route => route.fulfill({ json: [game] }));
+    await page.goto(mode === '3v3' ? '/3v3/viewer' : '/5v5/viewer.html');
+    const logos = page.locator('.tileMain .teamLogo');
+    await expect(logos).toHaveCount(2);
+    for (const logo of await logos.all()) {
+      await expect(logo).toBeVisible();
+      await expect.poll(() => logo.evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+    }
+    expect(decodeURIComponent(await logos.nth(0).getAttribute('src')).normalize('NFC'))
+      .toBe('/logos/fc_stätzling.png');
+    expect(await logos.nth(1).getAttribute('src')).toMatch(/^\/logos\/tsv_gersthofen\.(png|svg)$/);
+    const st = await logos.nth(0).evaluate(image => ({
+      width: image.naturalWidth, height: image.naturalHeight
+    }));
+    expect(st.width / st.height).toBeGreaterThan(0.8);
+    expect(st.width / st.height).toBeLessThan(1.2);
+  });
+
+  test(`${mode}: JPG-Logo und breites Wehringer Logo werden angezeigt`, async ({ page }) => {
+    const game = {
+      id: 1, groupName: 'A', round: 1, field: 1, plannedStart: '09:00',
+      teamA: mode === '3v3' ? 'FSV Großaitingen 1' : 1,
+      teamB: mode === '3v3' ? 'FSV Wehringen' : 2,
+      teamA_id: 1, teamB_id: 2, teamA_name: 'FSV Großaitingen 1',
+      teamB_name: 'FSV Wehringen', winner: null
+    };
+    const api = mode === '3v3' ? '/api/matches' : '/api/minis5/matches';
+    await page.route(`**${api}`, route => route.fulfill({ json: [game] }));
+    await page.route('**/logos/**', route => {
+      const pathname = decodeURIComponent(new URL(route.request().url()).pathname).normalize('NFC');
+      if (pathname.startsWith('/logos/fsv_großaitingen')) {
+        return pathname === '/logos/fsv_großaitingen.jpg'
+          ? route.fulfill({ path: path.join(__dirname, '..', '..', 'public', 'assets', 'regeln.jpg'), contentType: 'image/jpeg' })
+          : route.fulfill({ status: 404 });
+      }
+      return route.continue();
+    });
+    await page.goto(mode === '3v3' ? '/3v3/viewer' : '/5v5/viewer.html');
+    const logos = page.locator('.tileMain .teamLogo');
+    await expect(logos).toHaveCount(2);
+    for (const logo of await logos.all()) {
+      await expect(logo).toBeVisible();
+      await expect.poll(() => logo.evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+    }
+    expect(decodeURIComponent(await logos.nth(0).getAttribute('src')))
+      .toBe('/logos/fsv_großaitingen.jpg');
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const size = await logos.nth(1).evaluate(image => {
+        const box = image.getBoundingClientRect();
+        return { width: box.width, height: box.height, aspect: image.naturalWidth / image.naturalHeight };
+      });
+      expect(Math.min(size.height, size.width / size.aspect)).toBeGreaterThan(size.height * 0.6);
+    }
+  });
+
+  test(`${mode}: Spielfeldkachel zeigt Logos und Namen in getrennten Zeilen`, async ({ page }) => {
+    const game = {
+      id: 1, groupName: 'A', round: 2, field: 1, plannedStart: '09:00',
+      teamA: mode === '3v3' ? 'TSV Königsbrunn 1' : 1,
+      teamB: mode === '3v3' ? 'TSV Königsbrunn 2' : 2,
+      teamA_id: 1, teamB_id: 2, teamA_name: 'TSV Königsbrunn 1',
+      teamB_name: 'TSV Königsbrunn 2', winner: null
+    };
+    const api = mode === '3v3' ? '/api/matches' : '/api/minis5/matches';
+    await page.route(`**${api}`, route => route.fulfill({ json: [game] }));
+    await page.goto(mode === '3v3' ? '/3v3/viewer' : '/5v5/viewer.html');
+    const tile = page.locator('.tileMain').first();
+    await expect(tile.locator('.matchDetails')).toContainText('Gruppe A');
+    await expect(tile.locator('.matchDetails')).toContainText('Runde 2');
+    const logos = tile.locator('.teamLogo');
+    await expect(logos).toHaveCount(2);
+    for (let i = 0; i < 2; i++) {
+      await expect(logos.nth(i)).toBeVisible();
+      await expect.poll(() => logos.nth(i).evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+    }
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const positions = await tile.evaluate(element => {
+        const box = selector => element.querySelector(selector).getBoundingClientRect();
+        return {
+          top: box('.matchTop').toJSON(),
+          leftLogo: box('.teamLogoSlot:first-child .teamLogo').toJSON(),
+          leftName: box('.matchNames .teamName:first-child').toJSON(),
+          details: box('.matchDetails').toJSON(),
+          rightLogo: box('.teamLogoSlot:last-child .teamLogo').toJSON(),
+          rightName: box('.matchNames .teamName:last-child').toJSON(),
+          leftAlign: getComputedStyle(element.querySelector('.matchNames .teamName:first-child')).textAlign,
+          rightAlign: getComputedStyle(element.querySelector('.matchNames .teamName:last-child')).textAlign
+        };
+      });
+      expect(positions.top.bottom).toBeLessThanOrEqual(positions.leftName.top);
+      const expectedLogoSize = Math.min(64, Math.max(32, width * 0.05)) * 0.7;
+      expect(Math.abs(positions.leftLogo.height - expectedLogoSize)).toBeLessThan(0.1);
+      expect(Math.abs(positions.rightLogo.height - expectedLogoSize)).toBeLessThan(0.1);
+      expect(positions.leftName.top).toBe(positions.rightName.top);
+      expect(positions.leftAlign).toBe('left');
+      expect(positions.rightAlign).toBe('right');
+      expect(Math.abs(positions.leftName.width - positions.rightName.width)).toBeLessThan(1);
+      expect(Math.abs((positions.details.left + positions.details.right) / 2 -
+        (positions.top.left + positions.top.right) / 2)).toBeLessThan(1);
+      expect(positions.leftLogo.right).toBeLessThan(positions.details.left);
+      expect(positions.details.right).toBeLessThan(positions.rightLogo.left);
+    }
+  });
+}
 
 test('5v5: Spielplan und Sieger erscheinen live im Viewer', async ({ page, browser, baseURL }) => {
   await login(page, '/5v5/admin.html');
@@ -104,6 +273,68 @@ test('3v3: nach drei Siegern erscheint Runde 2 live', async ({ page, browser, ba
   await expect(viewer.locator('.roundBadge').first()).toHaveText('Runde 2');
   expect(await viewer.evaluate(() => window.e2ePageMarker)).toBe(true);
   await viewer.close();
+});
+
+test('3v3: Statistik zeigt Teams und aktualisiert Siege über Runden und Wiederherstellung', async ({ browser, baseURL, request }) => {
+  const viewer = await openViewer(browser, baseURL, '/3v3/viewer');
+  try {
+    await viewer.locator('#btnViewStatistics').click();
+    await expect(viewer.locator('#statisticsMessage')).toContainText('noch keine Teams');
+    for (const name of ['TSV Königsbrunn 1', 'Zebra', 'Ähre', 'Berta', 'Alpha', 'Test']) {
+      await post(request, '/api/teams', { name, groupName: 'A' });
+    }
+    const tiles = viewer.locator('.statisticsTile');
+    await expect(tiles).toHaveCount(6);
+    await expect(viewer.locator('.statisticsName')).toHaveText([
+      'Ähre', 'Alpha', 'Berta', 'Test', 'TSV Königsbrunn 1', 'Zebra'
+    ]);
+    const firstTeam = tiles.filter({ hasText: 'TSV Königsbrunn 1' });
+    const secondTeam = tiles.filter({ hasText: 'Zebra' });
+    await expect(firstTeam.locator('.teamLogo')).toBeVisible();
+    await expect.poll(() => firstTeam.locator('.teamLogo').evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+    await expect(firstTeam.locator('.statisticsWins')).toHaveText('0 Siege');
+    for (const width of [1280, 390]) {
+      await viewer.setViewportSize({ width, height: 900 });
+      const positions = await firstTeam.evaluate(tile => {
+        const box = selector => tile.querySelector(selector).getBoundingClientRect();
+        return { logo: box('.teamLogoSlot').toJSON(), name: box('.statisticsName').toJSON(),
+          wins: box('.statisticsWins').toJSON(), tile: tile.getBoundingClientRect().toJSON(),
+          list: tile.parentElement.getBoundingClientRect().toJSON(),
+          align: getComputedStyle(tile.querySelector('.statisticsWins')).textAlign };
+      });
+      expect(positions.logo.right).toBeLessThanOrEqual(positions.name.left);
+      expect(positions.name.right).toBeLessThanOrEqual(positions.wins.left);
+      expect(positions.wins.right).toBeLessThanOrEqual(positions.tile.right);
+      expect(positions.align).toBe('right');
+      expect(Math.abs(positions.tile.width - positions.list.width * (width > 680 ? 0.5 : 1))).toBeLessThan(1);
+    }
+    await post(request, '/api/matches/start/A', { schedule });
+    const games = await (await request.get('/api/matches')).json();
+    await post(request, '/api/results/winner', { matchId: games[0].id, winner: games[0].teamA_id });
+    await expect(firstTeam.locator('.statisticsWins')).toHaveText('1 Sieg');
+    const snapshot = await (await post(request, '/api/adminOps/snapshot')).json();
+    const snapshots = await (await request.get('/api/adminOps/snapshots')).json();
+    const snapshotId = snapshots.find(item => item.path === snapshot.path).id;
+    await post(request, '/api/results/winner', { matchId: games[0].id, winner: games[0].teamB_id });
+    await expect(secondTeam.locator('.statisticsWins')).toHaveText('1 Sieg');
+    await post(request, `/api/adminOps/recover/${snapshotId}`);
+    await expect(firstTeam.locator('.statisticsWins')).toHaveText('1 Sieg');
+    await expect(secondTeam.locator('.statisticsWins')).toHaveText('0 Siege');
+    for (const game of games.slice(1)) {
+      await post(request, '/api/results/winner', { matchId: game.id, winner: game.teamA_id });
+    }
+    await post(request, '/api/funino/nextRound', {
+      groupName: 'A', schedule,
+      results: games.map(game => ({ field: game.field, winnerId: game.teamA_id, loserId: game.teamB_id }))
+    });
+    await expect(firstTeam.locator('.statisticsWins')).toHaveText('1 Sieg');
+    const archived = (await (await request.get('/api/history/latest/A')).json()).items[0];
+    expect((await request.patch(`/api/history/${archived.id}/winner`, { data: { winner: archived.teamB } })).ok()).toBeTruthy();
+    await expect(firstTeam.locator('.statisticsWins')).toHaveText('0 Siege');
+    await expect(secondTeam.locator('.statisticsWins')).toHaveText('1 Sieg');
+  } finally {
+    await viewer.close();
+  }
 });
 
 test('Festival: Siege und Neuverteilung aktualisieren den Viewer', async ({ page, browser, baseURL }) => {

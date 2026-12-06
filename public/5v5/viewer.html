@@ -15,6 +15,7 @@
 
   <!-- Gemeinsamer Style wie 3vs3, aber eigene minis5_styles.css -->
   <link rel="stylesheet" href="minis5_styles.css" />
+  <link rel="stylesheet" href="/viewer-tiles.css" />
 </head>
 
 <body>
@@ -35,9 +36,9 @@
 
           <!-- Titel + Datum + Modus -->
           <div style="display:flex; flex-direction:column; gap:.25rem;">
-            <h1>3. Königsbrunner Mini‑Fußball Hallenmasters</h1>
+            <h1 id="viewerTitle">3. Königsbrunner Mini‑Fußball Hallenmasters</h1>
             <div class="meta">
-              <span>21./22.02.2026</span>
+              <span id="viewerDate">21./22.02.2026</span>
               <span class="pill" style="margin-left:.5rem;">Modus: 5v5</span>
             </div>
           </div>
@@ -239,7 +240,7 @@
         <br>
         Ob Groß ob Klein, ob Jung ob Alt, bei unserem umfangreichen Rahmenprogramm wird für jeden etwas dabei sein. Für das leibliche Wohl wird vor Ort ausreichend gesorgt sein.
         <p>
-          <b>Vorananmeldungen per Mail sind bereits jetzt möglich: finke.markus@gmx.de</b>
+          <b>Vorananmeldungen per Mail sind bereits jetzt möglich: turnier@tsv-koenigsbrunn-fussball.de</b>
         </p>
       </div>
     </div>
@@ -252,6 +253,8 @@
   <script src="/socket.io/socket.io.js"></script>
 
   <!-- Hauptlogik des 5v5-Viewers (Tiles, Tabelle, Teams, Hallenlayout, Sockets) -->
+  <script src="/viewer-logos.js"></script>
+  <script src="/viewer-header.js"></script>
   <script src="minis5_viewer.js"></script>
 
   <!-- ==========================================================================
@@ -260,7 +263,7 @@
   <footer class="viewerFooter">
     <div class="footerInner">
       © 2026 – Kontakt: Markus Finke,
-      <a href="mailto:finke.markus@gmx.de">finke.markus@gmx.de</a>
+      <a href="mailto:turnier@tsv-koenigsbrunn-fussball.de">turnier@tsv-koenigsbrunn-fussball.de</a>
     </div>
   </footer>
 

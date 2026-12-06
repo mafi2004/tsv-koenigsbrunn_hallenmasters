@@ -15,7 +15,7 @@ const db = require('../db');
 const fs = require('fs');
 const { restoreFromSnapshot, makeSnapshot } = require('../utils/recovery');
 
-module.exports = (io3) => {
+module.exports = (io3, io5) => {
   const router = express.Router();
 
   // ---------------------------------------------------------------------------
@@ -109,6 +109,7 @@ module.exports = (io3) => {
           try {
             await restoreFromSnapshot(db, row.path);
             io3.emit?.('recovery:done', { id: row.id, ts: row.ts });
+            io5.emit?.('recovery:done', { id: row.id, ts: row.ts });
             res.json({ ok: true, snapshotId: row.id, ts: row.ts });
           } catch (error) {
             res.status(500).json({ ok: false, error: error.message });
@@ -151,6 +152,7 @@ module.exports = (io3) => {
           try {
             await restoreFromSnapshot(db, row.path);
             io3.emit?.('recovery:done', { id: row.id, ts: row.ts });
+            io5.emit?.('recovery:done', { id: row.id, ts: row.ts });
             res.json({ ok: true, snapshotId: row.id, ts: row.ts });
           } catch (error) {
             res.status(500).json({ ok: false, error: error.message });

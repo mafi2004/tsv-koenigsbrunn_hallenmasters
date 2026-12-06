@@ -103,8 +103,17 @@ async function initialize() {
   )`);
   await run(`CREATE TABLE IF NOT EXISTS tournament_meta (
     id INTEGER PRIMARY KEY CHECK (id = 1), yearLabel TEXT, timeHHMM TEXT,
-    dur INTEGER, brk INTEGER, updatedAt TEXT
+    dur INTEGER, brk INTEGER, updatedAt TEXT,
+    viewerTitle TEXT DEFAULT '3. Königsbrunner Mini‑Fußball Hallenmasters',
+    viewerDate TEXT DEFAULT '21./22.02.2026'
   )`);
+  const metaColumns = await all('PRAGMA table_info(tournament_meta)');
+  if (!metaColumns.some(column => column.name === 'viewerTitle')) {
+    await run(`ALTER TABLE tournament_meta ADD COLUMN viewerTitle TEXT DEFAULT '3. Königsbrunner Mini‑Fußball Hallenmasters'`);
+  }
+  if (!metaColumns.some(column => column.name === 'viewerDate')) {
+    await run(`ALTER TABLE tournament_meta ADD COLUMN viewerDate TEXT DEFAULT '21./22.02.2026'`);
+  }
   await run(`INSERT OR IGNORE INTO tournament_meta
     (id, yearLabel, timeHHMM, dur, brk, updatedAt)
     VALUES (1, NULL, NULL, NULL, NULL, datetime('now'))`);

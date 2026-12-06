@@ -10,6 +10,7 @@ Hauptaufgaben:
 - Tabellenansicht (Spielplan)
 - Kachelansicht (Spielfeldbelegung)
 - Hallenlayout mit Team‑Overlays
+- Statistik der Teams und Siege
 - Regel‑Erkennung (A/B/C nach Runde 3, D/E/F nach Runde 6)
 - Sortierung nach Zeit / Feld
 - Spiegelmodus für LED‑Wände
@@ -433,35 +434,21 @@ function tileNodeForMatch(m) {
   addClassSafe(tile, 'tile');
   addClassSafe(tile, groupClass(grp));
 
-  /* --- Kopfbereich (Gruppe + Runde) --- */
-  var top = document.createElement('div');
-  top.className = 'tileTop';
-
-  var topLeft = document.createElement('div');
-  topLeft.className = 'tileTopLeft';
-
+  var details = document.createElement('div');
+  details.className = 'matchDetails';
   var tag = document.createElement('span');
   tag.className = 'tileTag';
   tag.textContent = 'Gruppe ' + (grp || '–');
-  topLeft.append(tag);
-
-  var topRight = document.createElement('div');
   var roundSpan = document.createElement('span');
   roundSpan.className = 'roundBadge';
   roundSpan.textContent = 'Runde ' + ((m && m.round != null) ? m.round : '-');
-  topRight.appendChild(roundSpan);
-
-  top.append(topLeft, topRight);
-  tile.appendChild(top);
+  details.append(tag, roundSpan);
 
   /* --- Hauptbereich (Team A / Team B) --- */
   var main = document.createElement('div');
   main.className = 'tileMain';
 
   /* Team A */
-  var aWrap = document.createElement('span');
-  aWrap.className = 'teamText';
-
   var aName = (m && m.teamA && typeof m.teamA === 'string' && m.teamA.trim())
     ? m.teamA
     : (isFinite(teamAId) ? ('Team #' + teamAId) : '—');
@@ -469,23 +456,19 @@ function tileNodeForMatch(m) {
   var aTxt = document.createElement('span');
   aTxt.textContent = aName;
   aTxt.className = (!isNaN(winnerVal) && winnerVal === teamAId)
-    ? 'winnerText'
-    : 'loserText';
+    ? 'teamName winnerText'
+    : 'teamName loserText';
 
+  var aLogo = createTeamLogo(aName);
   if (!isNaN(winnerVal) && winnerVal === teamAId) {
     var aIco = document.createElement('span');
     aIco.className = 'winIcon';
     aIco.textContent = '🏆';
     aIco.setAttribute('role', 'img');
     aIco.title = 'Sieger';
-    aWrap.appendChild(aIco);
+    aTxt.prepend(aIco);
   }
-  aWrap.appendChild(aTxt);
-
   /* Team B */
-  var bWrap = document.createElement('span');
-  bWrap.className = 'teamText';
-
   var bName = (m && m.teamB && typeof m.teamB === 'string' && m.teamB.trim())
     ? m.teamB
     : (isFinite(teamBId) ? ('Team #' + teamBId) : '—');
@@ -493,20 +476,31 @@ function tileNodeForMatch(m) {
   var bTxt = document.createElement('span');
   bTxt.textContent = bName;
   bTxt.className = (!isNaN(winnerVal) && winnerVal === teamBId)
-    ? 'winnerText'
-    : 'loserText';
+    ? 'teamName winnerText'
+    : 'teamName loserText';
 
+  var bLogo = createTeamLogo(bName);
   if (!isNaN(winnerVal) && winnerVal === teamBId) {
     var bIco = document.createElement('span');
     bIco.className = 'winIcon';
     bIco.textContent = '🏆';
     bIco.setAttribute('role', 'img');
     bIco.title = 'Sieger';
-    bWrap.appendChild(bIco);
+    bTxt.prepend(bIco);
   }
-  bWrap.appendChild(bTxt);
+  var top = document.createElement('div');
+  top.className = 'matchTop';
+  var aLogoSlot = document.createElement('span');
+  var bLogoSlot = document.createElement('span');
+  aLogoSlot.className = bLogoSlot.className = 'teamLogoSlot';
+  if (aLogo) aLogoSlot.appendChild(aLogo);
+  if (bLogo) bLogoSlot.appendChild(bLogo);
+  top.append(aLogoSlot, details, bLogoSlot);
 
-  main.append(aWrap, bWrap);
+  var names = document.createElement('div');
+  names.className = 'matchNames';
+  names.append(aTxt, bTxt);
+  main.append(top, names);
   tile.appendChild(main);
 
   return tile;
@@ -730,6 +724,44 @@ function renderTeamsGrid(teams) {
   });
 }
 
+var statisticsRequest = 0;
+function refreshStatistics() {
+  if (!document.body.classList.contains('view-statistics')) return;
+  var request = ++statisticsRequest;
+  var list = document.getElementById('statisticsList');
+  var message = document.getElementById('statisticsMessage');
+  return safeFetch('/teams/statistics', { method: 'GET' })
+    .then(function (teams) {
+      if (request !== statisticsRequest) return;
+      list.replaceChildren();
+      message.textContent = teams.length ? '' : 'Es wurden noch keine Teams eingetragen.';
+      teams.sort(function (a, b) {
+        return a.name.localeCompare(b.name, 'de', { numeric: true, sensitivity: 'base' }) || a.id - b.id;
+      }).forEach(function (team) {
+        var tile = document.createElement('div');
+        tile.className = 'tile statisticsTile';
+        var logoSlot = document.createElement('span');
+        logoSlot.className = 'teamLogoSlot';
+        var logo = createTeamLogo(team.name);
+        if (logo) logoSlot.appendChild(logo);
+        var name = document.createElement('span');
+        name.className = 'statisticsName';
+        name.textContent = team.name;
+        var wins = document.createElement('span');
+        wins.className = 'statisticsWins';
+        wins.textContent = team.wins + (team.wins === 1 ? ' Sieg' : ' Siege');
+        tile.append(logoSlot, name, wins);
+        list.appendChild(tile);
+      });
+    })
+    .catch(function (error) {
+      if (request !== statisticsRequest) return;
+      console.error('Statistik laden fehlgeschlagen:', error);
+      list.replaceChildren();
+      message.textContent = 'Statistik konnte nicht geladen werden.';
+    });
+}
+
 
 /* ============================================================================
    HALLENLAYOUT – Team-Overlays für die drei Felder
@@ -782,7 +814,7 @@ function updateHallenlayout() {
 /* ============================================================================
    STICKY-OFFSETS & VIEW-UMSCHALTUNG
    - Berechnet dynamische Abstände für Sticky-Header
-   - Steuert die Ansicht (Tabelle / Kacheln / Halle / Teams / Regeln)
+   - Steuert die Ansichten einschließlich Statistik
 ============================================================================ */
 
 /** Setzt den Titel über der Ansicht */
@@ -793,6 +825,7 @@ function updateSectionTitle(mode) {
   if (mode === 'hall')      h2.textContent = 'Halle';
   else if (mode === 'teams') h2.textContent = 'Gruppeneinteilung';
   else if (mode === 'rules') h2.textContent = 'Regelübersicht';
+  else if (mode === 'statistics') h2.textContent = 'Statistik';
   else                       h2.textContent = 'Spielübersicht';
 }
 
@@ -825,6 +858,7 @@ window.addEventListener('resize', updateTilesHeadHeight);
  * - hall   → Hallenlayout
  * - teams  → Gruppeneinteilung
  * - rules  → Regelübersicht
+ * - statistics → Teamstatistik
  */
 function setView(mode) {
   var body = document.body;
@@ -834,18 +868,20 @@ function setView(mode) {
   var btnH  = document.getElementById('btnViewHall');
   var btnTe = document.getElementById('btnViewTeams');
   var btnR  = document.getElementById('btnViewRules');
+  var btnS  = document.getElementById('btnViewStatistics');
 
   /* CSS-Klassen setzen */
-  body.classList.remove('view-table', 'view-tiles', 'view-hall', 'view-teams', 'view-rules');
+  body.classList.remove('view-table', 'view-tiles', 'view-hall', 'view-teams', 'view-rules', 'view-statistics');
 
   if      (mode === 'table') body.classList.add('view-table');
   else if (mode === 'hall')  body.classList.add('view-hall');
   else if (mode === 'teams') body.classList.add('view-teams');
   else if (mode === 'rules') body.classList.add('view-rules');
+  else if (mode === 'statistics') body.classList.add('view-statistics');
   else                       body.classList.add('view-tiles');
 
   /* Buttons markieren */
-  [btnT, btnK, btnH, btnTe, btnR].forEach(function (b) {
+  [btnT, btnK, btnH, btnTe, btnR, btnS].forEach(function (b) {
     b && b.classList.remove('btn-active');
   });
 
@@ -853,6 +889,7 @@ function setView(mode) {
   else if (mode === 'hall')  btnH && btnH.classList.add('btn-active');
   else if (mode === 'teams') btnTe && btnTe.classList.add('btn-active');
   else if (mode === 'rules') btnR && btnR.classList.add('btn-active');
+  else if (mode === 'statistics') btnS && btnS.classList.add('btn-active');
   else                       btnK && btnK.classList.add('btn-active');
 
   updateSectionTitle(mode);
@@ -867,6 +904,7 @@ function setView(mode) {
         console.warn('Teams laden fehlgeschlagen:', e);
       });
   }
+  if (mode === 'statistics') refreshStatistics();
 }
 
 /* Buttons für View-Umschaltung */
@@ -875,12 +913,14 @@ document.getElementById('btnViewTiles').addEventListener('click', function () { 
 document.getElementById('btnViewHall').addEventListener('click',  function () { setView('hall'); });
 document.getElementById('btnViewTeams').addEventListener('click', function () { setView('teams'); });
 document.getElementById('btnViewRules').addEventListener('click', function () { setView('rules'); });
+document.getElementById('btnViewStatistics').addEventListener('click', function () { setView('statistics'); });
 
 
 /* ============================================================================
    REFRESH – Lädt Matches neu und aktualisiert alle Views
 ============================================================================ */
 function refresh() {
+  refreshStatistics();
   return loadMatches()
     .then(function (rows) {
       MATCHES = rows;
@@ -921,6 +961,8 @@ function refresh() {
   /* Verbindung */
   s.on('connect', function () {
     setStatus(true);
+    loadViewerHeader();
+    refreshStatistics();
     updateStickyOffsets();
     updateTilesHeadHeight();
   });
@@ -950,10 +992,21 @@ function refresh() {
   s.on('matches:reset',         triggerDebounced);
   s.on('groups:reseeded',       triggerDebounced);
   s.on('schedule:recalculated', triggerDebounced);
+  s.on('history:updated',       triggerDebounced);
+  s.on('history:reset',         triggerDebounced);
 
   /* Reset-Ereignisse */
   s.on("reset-3v3", () => { location.reload(); });
   s.on("reset-all", () => { location.reload(); });
+  s.on('event-settings:updated', applyViewerHeader);
+  s.on('recovery:done', function () {
+    loadViewerHeader();
+    triggerDebounced();
+    loadMeta().then(function (meta) {
+      var el = document.getElementById('viewerYearLabel');
+      if (el) el.textContent = 'Jahrgang: ' + (meta.yearLabel || '–');
+    }).catch(function (error) { console.error('Jahrgang konnte nicht geladen werden:', error); });
+  });
 
   /* Meta-Update (Jahrgang) */
   s.on('meta:updated', function (p) {
@@ -964,6 +1017,7 @@ function refresh() {
 
   /* Teams-Update */
   s.on("teams:updated", () => {
+    refreshStatistics();
     Promise.all([loadTeams(), loadMatches()])
       .then(([teams, matches]) => {
         renderTeamsGrid(teams);
@@ -981,6 +1035,7 @@ function refresh() {
 ============================================================================ */
 document.addEventListener('DOMContentLoaded', function () {
 
+  loadViewerHeader();
   /* Standardansicht: Kacheln */
   setView('tiles');
   updateSectionTitle('tiles');
@@ -1018,5 +1073,5 @@ document.addEventListener('DOMContentLoaded', function () {
       var el = document.getElementById('viewerYearLabel');
       if (el) el.textContent = 'Jahrgang: ' + (lbl || '–');
     })
-    .catch(function () { /* still */ });
+    .catch(function (error) { console.error('Jahrgang konnte nicht geladen werden:', error); });
 });

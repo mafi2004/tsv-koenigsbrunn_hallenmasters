@@ -6,12 +6,14 @@ function loadViewer(html, script, extra = '') {
   const dom = new JSDOM(html, { url: 'http://localhost', runScripts: 'outside-only' });
   dom.window.document.addEventListener = () => {};
   dom.window.io = () => ({ on() {} });
+  dom.window.eval(fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'viewer-logos.js'), 'utf8'));
+  dom.window.eval(fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'viewer-header.js'), 'utf8'));
   dom.window.eval(fs.readFileSync(path.join(__dirname, '..', '..', 'public', ...script), 'utf8') + extra);
   return dom;
 }
 
 test('3v3-Viewer zeigt die letzte Runde bis alle Spiele entschieden sind', () => {
-  const buttons = ['Table', 'Tiles', 'Hall', 'Teams', 'Rules']
+  const buttons = ['Table', 'Tiles', 'Hall', 'Teams', 'Rules', 'Statistics']
     .map(name => `<button id="btnView${name}"></button>`).join('');
   const dom = loadViewer(buttons, ['3v3', 'js', 'viewer.js']);
   try {
@@ -37,6 +39,8 @@ test('3v3-Viewer aktualisiert Tabelle und Kacheln nach Sieger und Zeitplan', asy
   dom.window.document.addEventListener = () => {};
   dom.window.io = () => ({ on: (event, handler) => { handlers[event] = handler; } });
   dom.window.fetch = async () => ({ ok: true, json: async () => matches });
+  dom.window.eval(fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'viewer-logos.js'), 'utf8'));
+  dom.window.eval(fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'viewer-header.js'), 'utf8'));
   dom.window.eval(script);
   try {
     await dom.window.refresh();
@@ -56,6 +60,55 @@ test('3v3-Viewer aktualisiert Tabelle und Kacheln nach Sieger und Zeitplan', asy
     await new Promise(resolve => setTimeout(resolve, 350));
     expect(table().textContent).toContain('10:15');
     expect(tiles().textContent).toContain('10:15');
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('3v3-Kachel zeigt Gruppendetails und Logos für nummerierte Teams', () => {
+  const buttons = ['Table', 'Tiles', 'Hall', 'Teams', 'Rules', 'Statistics']
+    .map(name => `<button id="btnView${name}"></button>`).join('');
+  const dom = loadViewer(buttons, ['3v3', 'js', 'viewer.js']);
+  try {
+    const tile = dom.window.tileNodeForMatch({
+      groupName: 'A', round: 2, teamA: 'TSV Königsbrunn 1',
+      teamB: 'TSV Königsbrunn 2', teamA_id: 1, teamB_id: 2, winner: 1
+    });
+    const main = tile.querySelector('.tileMain');
+    expect([...main.children].map(element => element.className))
+      .toEqual(['matchTop', 'matchNames']);
+    expect(main.querySelector('.matchDetails').textContent).toBe('Gruppe ARunde 2');
+    expect(main.querySelector('.matchNames').children).toHaveLength(2);
+    const logos = tile.querySelectorAll('.teamLogo');
+    for (const logo of logos) {
+      for (let i = 0; i < 8; i++) logo.dispatchEvent(new dom.window.Event('error'));
+      expect(decodeURIComponent(logo.getAttribute('src'))).toBe('/logos/tsv_königsbrunn.png');
+      for (let i = 0; i < 8; i++) logo.dispatchEvent(new dom.window.Event('error'));
+      expect(logo.hidden).toBe(true);
+    }
+    expect(logos).toHaveLength(2);
+    expect(tile.querySelector('.winIcon')).not.toBeNull();
+    expect(main.textContent).toContain('TSV Königsbrunn 2');
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('Logos unterstützen SVG, JPEG und beide Unicode-Schreibweisen', () => {
+  const dom = new JSDOM('', { url: 'http://localhost', runScripts: 'outside-only' });
+  dom.window.eval(fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'viewer-logos.js'), 'utf8'));
+  try {
+    const st = dom.window.createTeamLogo('FC Stätzling');
+    expect(decodeURIComponent(st.getAttribute('src'))).toBe('/logos/fc_stätzling.png');
+    st.dispatchEvent(new dom.window.Event('error'));
+    expect(decodeURIComponent(st.getAttribute('src'))).toBe('/logos/fc_stätzling.png'.normalize('NFD'));
+    const gersthofen = dom.window.createTeamLogo('TSV Gersthofen');
+    gersthofen.dispatchEvent(new dom.window.Event('error'));
+    expect(decodeURIComponent(gersthofen.getAttribute('src'))).toBe('/logos/tsv_gersthofen.svg');
+    gersthofen.dispatchEvent(new dom.window.Event('error'));
+    expect(decodeURIComponent(gersthofen.getAttribute('src'))).toBe('/logos/tsv_gersthofen.jpg');
+    gersthofen.dispatchEvent(new dom.window.Event('error'));
+    expect(decodeURIComponent(gersthofen.getAttribute('src'))).toBe('/logos/tsv_gersthofen.jpeg');
   } finally {
     dom.window.close();
   }
@@ -102,6 +155,24 @@ test('5v5-Viewer behält die Reihenfolge über Mitternacht bei', () => {
     ]);
     expect([...dom.window.document.querySelectorAll('.timeCol')].map(node => node.textContent))
       .toEqual(['23:50', '00:00']);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('5v5-Kachel zeigt Runde, Feld und Vereinslogos neben den Teams', () => {
+  const dom = loadViewer('<div id="tilesContainer"></div>', ['5v5', 'minis5_viewer.js']);
+  try {
+    dom.window.renderTiles([{
+      id: 1, plannedStart: '09:00', field: 1, groupName: 'B', round: 3,
+      teamA_name: 'TSV Königsbrunn', teamB_name: 'FC Beispiel 2', winner: 'B'
+    }]);
+    const main = dom.window.document.querySelector('.tileMain');
+    expect(main.querySelector('.matchDetails').textContent).toBe('Gruppe BRunde 3Feld 1');
+    expect(decodeURIComponent(main.querySelector('.teamLogoSlot:first-child img').getAttribute('src')))
+      .toBe('/logos/tsv_königsbrunn.png');
+    expect(main.querySelector('.teamLogoSlot:last-child img')).not.toBeNull();
+    expect(main.querySelector('.matchNames .teamB').classList.contains('winner')).toBe(true);
   } finally {
     dom.window.close();
   }

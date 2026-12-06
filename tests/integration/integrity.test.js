@@ -46,6 +46,33 @@ test('3v3-Gruppenstart und History bleiben auf ihren Modus beschränkt', async (
   expect(await all(`SELECT id FROM match_history WHERE id=?`, [other.lastID])).toHaveLength(1);
 });
 
+test('3v3-Statistik zählt aktuelle und archivierte Siege ohne doppelte Runden', async () => {
+  await run(`INSERT INTO teams (id, name, groupName, mode) VALUES
+    (1, 'Anna', 'A', '3v3'), (2, 'Berta', 'A', '3v3'),
+    (3, 'Celia', 'A', '3v3'), (4, 'Andere', 'A', '5v5')`);
+  await run(`INSERT INTO match_history (groupName, round, field, teamA, teamB, winner, mode) VALUES
+    ('A', 1, 1, 1, 2, 1, '3v3'), ('A', 1, 1, 1, 2, 2, '3v3'),
+    ('A', 2, 1, 1, 2, 1, '3v3'), ('A', 3, 1, 1, 2, 2, '3v3'),
+    ('A', 4, 1, 1, 2, 2, '5v5')`);
+  await run(`INSERT INTO matches (groupName, round, field, teamA, teamB, winner, mode) VALUES
+    ('A', 3, 1, 1, 2, 1, '3v3'), ('A', 3, 2, 2, 3, NULL, '3v3'),
+    ('A', 4, 1, 1, 2, 2, '5v5')`);
+  const stats = async () => (await server.agent.get('/api/teams/statistics').expect(200)).body
+    .sort((a, b) => a.id - b.id);
+  expect(await stats()).toEqual([
+    { id: 1, name: 'Anna', wins: 2 },
+    { id: 2, name: 'Berta', wins: 1 },
+    { id: 3, name: 'Celia', wins: 0 }
+  ]);
+  const latest = (await all(`SELECT MAX(id) AS id FROM match_history WHERE mode='3v3' AND round=1`))[0].id;
+  await server.agent.patch(`/api/history/${latest}/winner`).send({ winner: 1 }).expect(200);
+  expect(await stats()).toEqual([
+    { id: 1, name: 'Anna', wins: 3 },
+    { id: 2, name: 'Berta', wins: 0 },
+    { id: 3, name: 'Celia', wins: 0 }
+  ]);
+});
+
 test('Festival-Metadaten und 3v3-Jahrgang bleiben unabhängig', async () => {
   await server.agent.post('/api/festival/g1/meta').send({ ageGroup: 'U8' }).expect(200);
   const saved = await server.agent.post('/api/festival/g2/meta').send({ ageGroup: 'U9' }).expect(200);
@@ -54,6 +81,30 @@ test('Festival-Metadaten und 3v3-Jahrgang bleiben unabhängig', async () => {
   expect((await server.agent.get('/api/meta')).body.yearLabel).toBe('U10');
   expect((await server.agent.get('/api/festival/g1/meta')).body.festival.ageGroup).toBe('U8');
   expect((await server.agent.get('/api/festival/g2/meta')).body.festival.ageGroup).toBe('U9');
+});
+
+test('allgemeine Einstellungen erhalten den Zeitplan und überleben Snapshots', async () => {
+  await server.agent.post('/api/meta')
+    .send({ yearLabel: 'Alt', schedule: { timeHHMM: '09:00', dur: 10, brk: 2 } }).expect(200);
+  const settings = { viewerTitle: 'Hallenmasters 2027', viewerDate: '20./21.02.2027', yearLabel: 'U10' };
+  await server.agent.patch('/api/meta/settings').send(settings).expect(200);
+  let meta = (await server.agent.get('/api/meta').expect(200)).body;
+  expect(meta).toMatchObject({ ...settings, schedule: { timeHHMM: '09:00', dur: 10, brk: 2 } });
+  await server.agent.post('/api/meta')
+    .send({ schedule: { timeHHMM: '10:00', dur: 12, brk: 0 } }).expect(200);
+  meta = (await server.agent.get('/api/meta').expect(200)).body;
+  expect(meta).toMatchObject({ ...settings, schedule: { timeHHMM: '10:00', dur: 12, brk: 0 } });
+  const snapshot = await makeSnapshot(server.db);
+  await server.agent.patch('/api/meta/settings')
+    .send({ viewerTitle: 'Anders', viewerDate: 'Später', yearLabel: '' }).expect(200);
+  await restoreFromSnapshot(server.db, snapshot.path);
+  expect((await server.agent.get('/api/meta').expect(200)).body).toMatchObject(settings);
+  await server.agent.patch('/api/meta/settings')
+    .send({ ...settings, viewerTitle: '' }).expect(400);
+  expect((await server.agent.get('/api/meta').expect(200)).body).toMatchObject(settings);
+  await run('DELETE FROM tournament_meta');
+  await server.agent.patch('/api/meta/settings').send(settings).expect(200);
+  expect((await server.agent.get('/api/meta').expect(200)).body).toMatchObject(settings);
 });
 
 test('5v5-Spielplan speichert fünf Runden mit Pause null und Tageswechsel', async () => {
@@ -119,6 +170,14 @@ test('defekte und alte Snapshots werden sicher behandelt', async () => {
   fs.writeFileSync(oldPath, JSON.stringify({ teams: [{ id: 2, name: 'Alt', mode: '3v3' }], matches: [], group_state: [] }));
   await restoreFromSnapshot(server.db, oldPath);
   expect(await all(`SELECT name, wins, field FROM teams`)).toEqual([{ name: 'Alt', wins: 0, field: 0 }]);
+  fs.writeFileSync(oldPath, JSON.stringify({
+    teams: [], matches: [], group_state: [],
+    tournament_meta: [{ id: 1, yearLabel: 'Alt', timeHHMM: '09:00', dur: 10, brk: 0 }]
+  }));
+  await restoreFromSnapshot(server.db, oldPath);
+  expect((await server.agent.get('/api/meta').expect(200)).body).toMatchObject({
+    yearLabel: 'Alt', viewerTitle: '3. Königsbrunner Mini‑Fußball Hallenmasters', viewerDate: '21./22.02.2026'
+  });
 });
 
 test('Komplett-Reset entfernt Festival-Metadaten', async () => {
@@ -161,7 +220,9 @@ test('3v3-Viewer zeigt Sieger und neuen Zeitplan über echte Socket-Ereignisse',
   const socket = connect(server.baseUrl + '/minis3', { reconnection: false });
   dom.window.document.addEventListener = () => {};
   dom.window.io = () => socket;
-  dom.window.fetch = (...args) => fetch(...args);
+  dom.window.fetch = (url, options) => fetch(new URL(url, server.baseUrl), options);
+  dom.window.eval(fs.readFileSync(path.join(root, '..', 'viewer-logos.js'), 'utf8'));
+  dom.window.eval(fs.readFileSync(path.join(root, '..', 'viewer-header.js'), 'utf8'));
   dom.window.eval(script);
   const waitFor = async (predicate) => {
     const deadline = Date.now() + 3000;
