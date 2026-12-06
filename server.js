@@ -110,7 +110,10 @@ app.use((req, res, next) => {
   next();
 });
 app.use(cors({ origin: true, credentials: true }));
-app.use(bodyParser.json());
+// Die Sicherungsdatei wird erst nach der Anmeldung mit eigenem Größenlimit gelesen.
+const parseJson = bodyParser.json();
+app.use((req, res, next) =>
+  /^\/api\/adminOps\/restore\/?$/i.test(req.path) ? next() : parseJson(req, res, next));
 app.use('/api/auth', (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
@@ -143,7 +146,7 @@ const resultsRouter     = require('./routes/results')(io3);
 const funinoRouter      = require('./routes/funino')(io3);
 const scheduleRouter    = require('./routes/schedule')(io3);
 const reseedRouter      = require('./routes/reseedGroups')(db, io3);
-const adminOpsRouter    = require('./routes/adminOps')(io3, io5);
+const adminOpsRouter    = require('./routes/adminOps')(io3, io5, [io3, io5, ioF_g1, ioF_g2]);
 const historyRouter     = require('./routes/history')(io3);
 const metaRouter        = require('./routes/meta')(io3, io5);
 const qrRouter          = require('./routes/qr');

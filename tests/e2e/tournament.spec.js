@@ -94,6 +94,60 @@ test('Startseite konfiguriert beide Viewer und stellt die Einstellungen per Snap
   }
 });
 
+test('Startseite sichert alle Daten und spielt sie nach einem Datenverlust wieder ein', async ({ browser, baseURL, request }) => {
+  const settings = { viewerTitle: 'Gesichert 2027', viewerDate: '20.02.2027', yearLabel: 'U9' };
+  expect((await request.patch('/api/meta/settings', { data: settings })).ok()).toBeTruthy();
+  await post(request, '/api/teams', { name: 'Sicherungsteam', groupName: 'A' });
+  const context = await browser.newContext({ baseURL });
+  const index = await context.newPage();
+  let viewer;
+  try {
+    await index.goto('/');
+    await index.locator('#settingsPanel summary').click();
+    await expect(index.locator('#backupSection')).toBeHidden();
+    await index.locator('#settingsPassword').fill(password);
+    await index.locator('#settingsLogin button').click();
+    await expect(index.locator('#backupSection')).toBeVisible();
+    const downloading = index.waitForEvent('download');
+    await index.locator('#backupDownload').click();
+    const download = await downloading;
+    expect(download.suggestedFilename()).toMatch(/^hallenmasters-sicherung-.+\.json$/);
+    const file = await download.path();
+
+    await post(request, '/admin/reset-all');
+    expect((await request.patch('/api/meta/settings', {
+      data: { viewerTitle: 'Leer', viewerDate: 'Leer', yearLabel: '' }
+    })).ok()).toBeTruthy();
+    viewer = await openViewer(browser, baseURL, '/3v3/viewer');
+    await expect(viewer).toHaveTitle('Leer');
+    await expect(viewer.locator('#connStatus')).toHaveText('Status: verbunden');
+
+    await index.locator('#backupFile').setInputFiles({
+      name: 'falsch.json', mimeType: 'application/json', buffer: Buffer.from('keine Sicherung')
+    });
+    await index.locator('#backupRestore').click();
+    await expect(index.locator('#settingsMessage')).toContainText('keine gültige Sicherung');
+
+    let question;
+    index.once('dialog', dialog => {
+      question = dialog.message();
+      dialog.accept();
+    });
+    await index.locator('#backupFile').setInputFiles(file);
+    await index.locator('#backupRestore').click();
+    await expect(index.locator('#settingsMessage')).toContainText('Sicherung eingespielt');
+    expect(question).toContain('Die aktuellen Daten aller Module werden ersetzt');
+    await expect(index.locator('#settingsTitle')).toHaveValue(settings.viewerTitle);
+    await expect(viewer).toHaveTitle(settings.viewerTitle);
+    await expect(viewer.locator('#viewerYearLabel')).toHaveText('Jahrgang: U9');
+    await viewer.locator('#btnViewStatistics').click();
+    await expect(viewer.locator('.statisticsName')).toHaveText(['Sicherungsteam']);
+  } finally {
+    await context.close();
+    if (viewer) await viewer.close();
+  }
+});
+
 for (const mode of ['3v3', '5v5']) {
   test(`${mode}: vorhandene Stätzlinger und Gersthofer Logos werden geladen`, async ({ page }) => {
     const game = {

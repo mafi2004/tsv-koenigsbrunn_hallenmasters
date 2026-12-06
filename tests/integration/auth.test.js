@@ -24,6 +24,7 @@ test('Viewer bleibt öffentlich, History und Administration sind geschützt', as
   await request(server.app).get('/api/festival/g1/teams').expect(200);
   await request(server.app).get('/api/history/batches').expect(401);
   await request(server.app).get('/api/adminOps/snapshots').expect(401);
+  await request(server.app).get('/api/adminOps/backup').expect(401);
   await request(server.app).patch('/api/meta/settings')
     .send({ viewerTitle: 'Test', viewerDate: '2027', yearLabel: 'U10' }).expect(401);
 });

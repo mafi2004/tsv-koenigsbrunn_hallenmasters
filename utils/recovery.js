@@ -6,6 +6,8 @@
 // Hauptaufgaben:
 // - appendOp:   Admin-Operationen in admin_ops protokollieren
 // - makeSnapshot: Snapshot der Turnierdaten erzeugen
+// - readSnapshotData / restoreSnapshotData: Daten für Sicherungsdateien lesen
+//   und wieder einspielen
 // - restoreFromSnapshot: Snapshot wiederherstellen (atomar, mit Transaktion)
 // - SNAP_DIR: Speicherort aller Snapshots
 //
@@ -54,6 +56,28 @@ function appendOp(db, op, payloadObj) {
 }
 
 // ---------------------------------------------------------------------------
+// readSnapshotData(db)
+// Liest die Turnierdaten aller Module, ohne eine Datei zu schreiben.
+// Dient als Inhalt für Snapshots und herunterladbare Sicherungsdateien.
+// ---------------------------------------------------------------------------
+async function readSnapshotData(db) {
+  const readAll = (sql) =>
+    new Promise((resolve, reject) =>
+      db.all(sql, [], (err, rows) => (err ? reject(err) : resolve(rows)))
+    );
+
+  return {
+    ts: new Date().toISOString(),
+    teams:       await readAll(`SELECT * FROM teams ORDER BY id ASC`),
+    matches:     await readAll(`SELECT * FROM matches ORDER BY id ASC`),
+    group_state: await readAll(`SELECT * FROM group_state ORDER BY groupName ASC`),
+    match_history: await readAll(`SELECT * FROM match_history ORDER BY id ASC`),
+    tournament_meta: await readAll(`SELECT * FROM tournament_meta ORDER BY id ASC`),
+    festival_meta: await readAll(`SELECT * FROM festival_meta ORDER BY mode ASC`)
+  };
+}
+
+// ---------------------------------------------------------------------------
 // makeSnapshot(db)
 // Erzeugt einen vollständigen Snapshot der Turnierdaten.
 //
@@ -73,24 +97,10 @@ function appendOp(db, op, payloadObj) {
 async function makeSnapshot(db) {
   ensureDir(SNAP_DIR);
 
-  const tsIso = new Date().toISOString();
+  const data = await readSnapshotData(db);
+  const tsIso = data.ts;
   const safeTs = tsIso.replace(/[:.]/g, '-');
   const filePath = path.join(SNAP_DIR, `snapshot-${safeTs}-${randomUUID()}.json`);
-
-  const readAll = (sql) =>
-    new Promise((resolve, reject) =>
-      db.all(sql, [], (err, rows) => (err ? reject(err) : resolve(rows)))
-    );
-
-  const data = {
-    ts: tsIso,
-    teams:       await readAll(`SELECT * FROM teams ORDER BY id ASC`),
-    matches:     await readAll(`SELECT * FROM matches ORDER BY id ASC`),
-    group_state: await readAll(`SELECT * FROM group_state ORDER BY groupName ASC`),
-    match_history: await readAll(`SELECT * FROM match_history ORDER BY id ASC`),
-    tournament_meta: await readAll(`SELECT * FROM tournament_meta ORDER BY id ASC`),
-    festival_meta: await readAll(`SELECT * FROM festival_meta ORDER BY mode ASC`)
-  };
 
   fs.writeFileSync(filePath, JSON.stringify(data, null, 2), { encoding: 'utf8', flag: 'wx' });
 
@@ -108,9 +118,14 @@ async function makeSnapshot(db) {
   return { path: filePath, ts: tsIso };
 }
 
+function invalidSnapshot(message) {
+  return Object.assign(new Error(message), { code: 'INVALID_SNAPSHOT' });
+}
+
 // ---------------------------------------------------------------------------
-// restoreFromSnapshot(db, snapPath)
-// Stellt einen Snapshot vollständig wieder her.
+// restoreSnapshotData(db, data)
+// Stellt Snapshot-Daten vollständig wieder her, etwa aus einer Snapshot-Datei
+// oder einer hochgeladenen Sicherungsdatei.
 //
 // Ablauf (atomar):
 // 1) BEGIN IMMEDIATE
@@ -120,10 +135,7 @@ async function makeSnapshot(db) {
 //
 // Bei Fehler: ROLLBACK
 // ---------------------------------------------------------------------------
-async function restoreFromSnapshot(db, snapPath) {
-  const raw = fs.readFileSync(snapPath, 'utf8');
-  const data = JSON.parse(raw);
-
+async function restoreSnapshotData(db, data) {
   const columns = {
     teams: ['id', 'name', 'groupName', 'mode', 'wins', 'field'],
     matches: ['id', 'teamA', 'teamB', 'groupName', 'round', 'field', 'scoreA', 'scoreB', 'winner', 'plannedStart', 'mode'],
@@ -133,12 +145,12 @@ async function restoreFromSnapshot(db, snapPath) {
     festival_meta: ['mode', 'settings', 'updatedAt']
   };
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
-    throw new Error('Ungültiger Snapshot');
+    throw invalidSnapshot('Ungültiger Snapshot');
   }
   for (const table of Object.keys(columns)) {
     if (['teams', 'matches', 'group_state'].includes(table) || table in data) {
       if (!Array.isArray(data[table]) || data[table].some(row => !row || typeof row !== 'object' || Array.isArray(row))) {
-        throw new Error(`Ungültige Snapshot-Tabelle: ${table}`);
+        throw invalidSnapshot(`Ungültige Snapshot-Tabelle: ${table}`);
       }
     }
   }
@@ -155,7 +167,10 @@ async function restoreFromSnapshot(db, snapPath) {
       await run(`DELETE FROM ${table}`);
       for (const row of data[table]) {
         const present = columns[table].filter(column => Object.hasOwn(row, column));
-        if (!present.length) throw new Error(`Ungültiger Eintrag in ${table}`);
+        if (!present.length) throw invalidSnapshot(`Ungültiger Eintrag in ${table}`);
+        if (present.some(column => row[column] !== null && typeof row[column] === 'object')) {
+          throw invalidSnapshot(`Ungültiger Wert in ${table}`);
+        }
         await run(`INSERT INTO ${table} (${present.join(', ')}) VALUES (${present.map(() => '?').join(', ')})`,
           present.map(column => row[column]));
       }
@@ -170,4 +185,11 @@ async function restoreFromSnapshot(db, snapPath) {
   }
 }
 
-module.exports = { appendOp, makeSnapshot, restoreFromSnapshot, SNAP_DIR };
+// restoreFromSnapshot(db, snapPath): liest eine Snapshot-Datei und stellt sie wieder her.
+async function restoreFromSnapshot(db, snapPath) {
+  return restoreSnapshotData(db, JSON.parse(fs.readFileSync(snapPath, 'utf8')));
+}
+
+module.exports = {
+  appendOp, makeSnapshot, readSnapshotData, restoreFromSnapshot, restoreSnapshotData, SNAP_DIR
+};
