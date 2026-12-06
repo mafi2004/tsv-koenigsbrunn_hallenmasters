@@ -13,7 +13,7 @@
 const express = require('express');
 const db = require('../db');
 
-module.exports = (io3 /* optional */) => {
+module.exports = (io3, io5) => {
   const router = express.Router();
 
   // ---------------------------------------------------------------------------
@@ -29,7 +29,7 @@ module.exports = (io3 /* optional */) => {
   // ---------------------------------------------------------------------------
   router.get('/', (req, res) => {
     db.get(
-      `SELECT yearLabel, timeHHMM, dur, brk, updatedAt
+      `SELECT yearLabel, timeHHMM, dur, brk, updatedAt, viewerTitle, viewerDate
        FROM tournament_meta
        WHERE id = 1`,
       [],
@@ -38,6 +38,8 @@ module.exports = (io3 /* optional */) => {
 
         const meta = {
           yearLabel: row?.yearLabel ?? null,
+          viewerTitle: row?.viewerTitle ?? '',
+          viewerDate: row?.viewerDate ?? '',
           schedule: {
             timeHHMM: row?.timeHHMM ?? null,
             dur: Number.isFinite(Number(row?.dur)) ? Number(row.dur) : null,
@@ -70,6 +72,7 @@ module.exports = (io3 /* optional */) => {
   //   { ok: true, yearLabel, schedule, updatedAt }
   // ---------------------------------------------------------------------------
   router.post('/', (req, res) => {
+    const hasYearLabel = Object.hasOwn(req.body || {}, 'yearLabel');
     const yearLabel = (req.body?.yearLabel ?? '').toString().trim() || null;
 
     const s = req.body?.schedule ?? {};
@@ -93,7 +96,7 @@ module.exports = (io3 /* optional */) => {
       INSERT INTO tournament_meta (id, yearLabel, timeHHMM, dur, brk, updatedAt)
       VALUES (1, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
-        yearLabel = excluded.yearLabel,
+        yearLabel = CASE WHEN ? THEN excluded.yearLabel ELSE tournament_meta.yearLabel END,
         timeHHMM  = excluded.timeHHMM,
         dur       = excluded.dur,
         brk       = excluded.brk,
@@ -104,28 +107,47 @@ module.exports = (io3 /* optional */) => {
         timeHHMM,
         Number.isFinite(dur) ? dur : null,
         Number.isFinite(brk) ? brk : null,
-        now
+        now,
+        hasYearLabel ? 1 : 0
       ],
       (err) => {
         if (err) return res.status(500).json({ error: err.message });
 
-        // Socket-Event senden (falls io3 existiert)
-        try {
-          io3?.emit?.('meta:updated', {
-            yearLabel,
-            schedule: { timeHHMM, dur, brk },
-            updatedAt: now
-          });
-        } catch {}
-
-        res.json({
-          ok: true,
-          yearLabel,
-          schedule: { timeHHMM, dur, brk },
-          updatedAt: now
+        db.get('SELECT yearLabel FROM tournament_meta WHERE id=1', (readError, row) => {
+          if (readError) return res.status(500).json({ error: readError.message });
+          const result = {
+            ok: true, yearLabel: row?.yearLabel ?? null,
+            schedule: { timeHHMM, dur, brk }, updatedAt: now
+          };
+          io3.emit('meta:updated', result);
+          res.json(result);
         });
       }
     );
+  });
+
+  router.patch('/settings', (req, res) => {
+    const { viewerTitle, viewerDate, yearLabel } = req.body || {};
+    if (typeof viewerTitle !== 'string' || !viewerTitle.trim() || viewerTitle.trim().length > 120 ||
+        typeof viewerDate !== 'string' || !viewerDate.trim() || viewerDate.trim().length > 80 ||
+        typeof yearLabel !== 'string' || yearLabel.trim().length > 80) {
+      return res.status(400).json({ error: 'Titel und Datum sind erforderlich; Eingaben sind zu lang oder ungültig.' });
+    }
+    const settings = {
+      viewerTitle: viewerTitle.trim(), viewerDate: viewerDate.trim(),
+      yearLabel: yearLabel.trim() || null
+    };
+    db.run(`INSERT INTO tournament_meta (id, viewerTitle, viewerDate, yearLabel, updatedAt)
+      VALUES (1, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET viewerTitle=excluded.viewerTitle,
+        viewerDate=excluded.viewerDate, yearLabel=excluded.yearLabel, updatedAt=excluded.updatedAt`,
+      [settings.viewerTitle, settings.viewerDate, settings.yearLabel, new Date().toISOString()], error => {
+        if (error) return res.status(500).json({ error: error.message });
+        io3.emit('event-settings:updated', settings);
+        io5.emit('event-settings:updated', settings);
+        io3.emit('meta:updated', { yearLabel: settings.yearLabel });
+        res.json(settings);
+      });
   });
 
   return router;

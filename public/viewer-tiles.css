@@ -1,0 +1,63 @@
+#tilesView .tileMain,
+#page-tiles .tileMain {
+  display: flex;
+  flex-direction: column;
+  gap: .4rem;
+}
+
+.matchTop {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  width: 100%;
+}
+
+.teamLogoSlot {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.teamLogoSlot .teamLogo {
+  display: block;
+  width: 100%;
+  max-width: clamp(56px, 8.75vw, 112px);
+  height: clamp(22.4px, 3.5vw, 44.8px);
+  object-fit: contain;
+}
+
+.teamLogoSlot .teamLogo[hidden] {
+  display: none;
+}
+
+.matchNames {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+  width: 100%;
+}
+
+.matchNames .teamName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+#page-tiles .matchNames .teamB,
+.matchNames .teamName:last-child {
+  margin-left: 0;
+  text-align: right;
+}
+
+.matchDetails {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: .25rem;
+}
+
+#page-tiles .matchDetails {
+  color: var(--muted);
+  font-size: .85rem;
+}

@@ -166,40 +166,54 @@ function renderTiles(matches) {
       if (m) {
         const cls = groupClass(m.groupName);
 
-        // Kopfbereich (Gruppe + Feld)
-        const top = document.createElement('div');
-        top.className = 'tileTop';
+        const details = document.createElement('div');
+        details.className = 'matchDetails';
         const group = document.createElement('span');
         group.className = 'pill ' + cls;
         group.textContent = 'Gruppe ' + m.groupName;
+        const round = document.createElement('span');
+        round.textContent = 'Runde ' + (m.round != null ? m.round : '–');
         const field = document.createElement('span');
         field.textContent = 'Feld ' + m.field;
-        top.append(group, field);
+        details.append(group, round, field);
 
         // Hauptbereich (Team A / Team B)
         const main = document.createElement('div');
         main.className = 'tileMain';
 
-        const teamAEl = document.createElement('span');
-        const teamBEl = document.createElement('span');
-        teamAEl.className = 'teamA';
-        teamBEl.className = 'teamB';
-        teamAEl.textContent = m.teamA_name || m.teamA || '';
-        teamBEl.textContent = m.teamB_name || m.teamB || '';
-        if (m.winner === 'A') addTrophy(teamAEl);
-        if (m.winner === 'B') addTrophy(teamBEl);
-        main.append(teamAEl, teamBEl);
+        const teamAName = document.createElement('span');
+        const teamBName = document.createElement('span');
+        teamAName.className = 'teamName teamA';
+        teamBName.className = 'teamName teamB';
+        teamAName.textContent = m.teamA_name || m.teamA || '';
+        teamBName.textContent = m.teamB_name || m.teamB || '';
+        const logoA = createTeamLogo(m.teamA_name || (typeof m.teamA === 'string' ? m.teamA : ''));
+        const logoB = createTeamLogo(m.teamB_name || (typeof m.teamB === 'string' ? m.teamB : ''));
+        const top = document.createElement('div');
+        top.className = 'matchTop';
+        const logoSlotA = document.createElement('span');
+        const logoSlotB = document.createElement('span');
+        logoSlotA.className = logoSlotB.className = 'teamLogoSlot';
+        if (logoA) logoSlotA.appendChild(logoA);
+        if (logoB) logoSlotB.appendChild(logoB);
+        top.append(logoSlotA, details, logoSlotB);
+        if (m.winner === 'A') addTrophy(teamAName);
+        if (m.winner === 'B') addTrophy(teamBName);
+        const names = document.createElement('div');
+        names.className = 'matchNames';
+        names.append(teamAName, teamBName);
+        main.append(top, names);
 
         if (m.winner === "A") {
-          teamAEl.classList.add("winner");
-          teamBEl.classList.add("loser");
+          teamAName.classList.add("winner");
+          teamBName.classList.add("loser");
         }
         if (m.winner === "B") {
-          teamBEl.classList.add("winner");
-          teamAEl.classList.add("loser");
+          teamBName.classList.add("winner");
+          teamAName.classList.add("loser");
         }
 
-        tile.append(top, main);
+        tile.append(main);
       } else {
         // Kein Spiel auf diesem Feld
         tile.textContent = '–';
@@ -406,6 +420,8 @@ function initSocket() {
   s.on('matches:updated', reload);
   s.on('winner:updated', reload);
   s.on('teams:updated', reload);
+  s.on('event-settings:updated', applyViewerHeader);
+  s.on('recovery:done', loadViewerHeader);
 
   // Reset-Befehle
   s.on("reset-5v5", () => { location.reload(); });
@@ -414,6 +430,7 @@ function initSocket() {
   // Verbindung hergestellt
   s.on("connect", () => {
     setStatus("verbunden", "#22c55e");
+    loadViewerHeader();
   });
 
   // Live-Zuschauerzahl
@@ -510,6 +527,7 @@ async function refreshAll() {
 ============================================================================ */
 document.addEventListener('DOMContentLoaded', () => {
 
+  loadViewerHeader();
   initSocket();   // Live-Updates aktivieren
   initNav();      // Navigation (Tabs)
   refreshAll();   // Erstes Laden

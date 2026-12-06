@@ -28,6 +28,8 @@ Datenflüsse und offene Betriebsfragen.
 
 Viewer-Daten sind ohne Anmeldung lesbar. Änderungen, Reset, Historie und
 Recovery erfordern eine Admin-Sitzung.
+Die Startseite bietet eine passwortgeschützte allgemeine Konfiguration für
+den gemeinsamen Viewer-Titel, das Viewer-Datum und das 3v3-Jahrgangslabel.
 
 | Bereich | Routen oder Namespace |
 |---|---|
@@ -228,7 +230,7 @@ einem Serverneustart ungültig.
 
 **Markus Finke**  
 TSV Königsbrunn – Jugendfußball  
-Kontakt: finke.markus@gmx.de
+Kontakt: turnier@tsv-koenigsbrunn-fussball.de
 
 ---
 

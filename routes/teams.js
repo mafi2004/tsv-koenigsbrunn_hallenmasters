@@ -38,6 +38,34 @@ module.exports = (io3) => {
     );
   });
 
+  router.get('/statistics', (req, res) => {
+    db.all(`
+      WITH results AS (
+        SELECT groupName, round, field, teamA, teamB, winner, id, 1 AS current
+        FROM matches WHERE mode='3v3'
+        UNION ALL
+        SELECT groupName, round, field, teamA, teamB, winner, id, 0 AS current
+        FROM match_history WHERE mode='3v3'
+      ), ranked AS (
+        SELECT *, ROW_NUMBER() OVER (
+          PARTITION BY UPPER(TRIM(groupName)), round, field
+          -- Aktuelle Spiele und neuere Archive ersetzen ältere Einträge derselben Begegnung.
+          ORDER BY current DESC, id DESC
+        ) AS position
+        FROM results
+      )
+      SELECT t.id, t.name, COUNT(r.winner) AS wins
+      FROM teams t
+      LEFT JOIN ranked r ON r.position=1 AND r.winner=t.id
+        AND r.winner IN (r.teamA, r.teamB)
+      WHERE t.mode='3v3'
+      GROUP BY t.id, t.name
+    `, (err, rows) => {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json(rows);
+    });
+  });
+
   // ---------------------------------------------------------------------------
   // POST /api/teams
   // Fügt ein neues Team hinzu.

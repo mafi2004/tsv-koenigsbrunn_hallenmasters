@@ -7,7 +7,7 @@ Hauptaufgaben:
 - Auswahl zwischen Admin- und Viewer-Bereich
 - Einheitliches Dark-Theme für Wiedererkennung
 - Mobile-optimiertes Kartenlayout
-- Keine Skripte notwendig – reine HTML/CSS-Navigation
+- Allgemeine Turnierkonfiguration für angemeldete Admins
 
 Die Seite dient als „Hub“, von dem aus Trainer, Eltern und Admins
 die passenden Module öffnen.
@@ -72,8 +72,26 @@ die passenden Module öffnen.
       display: flex;
       justify-content: center;
       align-items: center;
+      flex-direction: column;
+      gap: 2rem;
       padding: 2rem;
     }
+
+    .settings {
+      width: 100%;
+      max-width: 500px;
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 12px;
+      padding: 1rem;
+      box-sizing: border-box;
+    }
+
+    .settings summary { cursor: pointer; font-weight: 700; }
+    .settings form:not([hidden]) { display: grid; gap: .6rem; margin-top: 1rem; }
+    .settings input { box-sizing: border-box; width: 100%; padding: .5rem; }
+    .settings button { padding: .5rem; cursor: pointer; }
+    .settingsMessage { color: #e5e7eb; }
 
     /* Zwei Spalten für Admin/Viewer */
     .twoCols {
@@ -175,6 +193,27 @@ die passenden Module öffnen.
 
   <!-- HAUPTBEREICH --------------------------------------------------------- -->
   <main>
+    <details class="settings" id="settingsPanel">
+      <summary>Allgemeine Konfiguration</summary>
+      <p>Turniertitel und Datum für beide Hallen-Viewer sowie das 3v3-Jahrgangslabel.</p>
+      <form id="settingsLogin" hidden>
+        <label for="settingsPassword">Admin-Passwort</label>
+        <input id="settingsPassword" type="password" autocomplete="current-password" required>
+        <button type="submit">Anmelden</button>
+      </form>
+      <form id="settingsForm" hidden>
+        <label for="settingsTitle">Viewer-Titel</label>
+        <input id="settingsTitle" maxlength="120" required>
+        <label for="settingsDate">Viewer-Datum</label>
+        <input id="settingsDate" maxlength="80" placeholder="z. B. 20./21.02.2027" required>
+        <label for="settingsYear">3v3-Jahrgangslabel (optional)</label>
+        <input id="settingsYear" maxlength="80" placeholder="z. B. U10 Samstag">
+        <button type="submit">Konfiguration speichern</button>
+        <button type="button" id="settingsLogout">Abmelden</button>
+      </form>
+      <p class="settingsMessage" id="settingsMessage" role="status" aria-live="polite"></p>
+    </details>
+
     <div class="twoCols">
 
       <!-- SPALTE 1: ADMIN -------------------------------------------------- -->
@@ -251,5 +290,6 @@ die passenden Module öffnen.
     © Markus Finke – TSV Königsbrunn
   </footer>
 
+  <script src="/index-config.js"></script>
 </body>
 </html>

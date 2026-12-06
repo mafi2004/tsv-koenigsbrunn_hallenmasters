@@ -347,10 +347,6 @@ function setAdminYearLabel(label) {
   if (el)  { el.style.display='inline-block';  el.textContent = text; }
   if (el2) { el2.style.display='inline-block'; el2.textContent = text; }
 
-  const fld = document.getElementById('yearLabelInput');
-  if (fld && fld.value.trim() !== (YEAR_LABEL ?? '')) {
-    fld.value = YEAR_LABEL ?? '';
-  }
 }
 
 
@@ -437,7 +433,7 @@ function wireScheduleUI() {
 
     // Backend informieren
     try {
-      await apiMetaSet(YEAR_LABEL, schedule);
+      await apiMetaSet(undefined, schedule);
       await apiScheduleRecalc(schedule);
       await refreshMatches();
       showMsg('#timeMsg', 'Zeiten aktualisiert.');
@@ -1199,12 +1195,19 @@ function initSocket() {
     await refreshMatches();
     await loadHistoryUI();
     await refreshSnapshots();
+    try {
+      const meta = await apiMetaGet();
+      setAdminYearLabel(meta.yearLabel);
+    } catch (error) {
+      showMsg('#recMsg', 'Metadaten laden fehlgeschlagen: ' + error.message, true);
+      return;
+    }
     showMsg('#recMsg', 'Wiederherstellung abgeschlossen.');
   });
 
   /* --- Meta-Daten aktualisiert (Jahrgang + Zeitplan) --- */
   s.on('meta:updated', (p) => {
-    setAdminYearLabel(p?.yearLabel ?? YEAR_LABEL);
+    if (p && Object.hasOwn(p, 'yearLabel')) setAdminYearLabel(p.yearLabel);
     const schedule = p?.schedule;
     if (schedule?.timeHHMM && Number.isFinite(schedule.dur) && Number.isFinite(schedule.brk)) {
       saveSchedule(schedule);
@@ -1260,19 +1263,6 @@ function wireUI() {
       } catch (err) {
         showMsg('#teamsMsg', 'Fehler: ' + err.message, true);
       }
-    });
-
-  /* ==========================================================================
-     JAHRGANGS-LABEL
-  ========================================================================== */
-  document.getElementById('btnSaveYearLabel')
-    ?.addEventListener('click', async () => {
-      const val = (document.getElementById('yearLabelInput').value || '').trim();
-      setAdminYearLabel(val);
-      showMsg('#yearLabelMsg', 'Label gespeichert.');
-      try {
-        await apiMetaSet(val || null, getSchedule() || null);
-      } catch {}
     });
 
   /* ==========================================================================
@@ -1556,8 +1546,6 @@ async function importTournamentFile(file) {
 
     /* --- Jahrgang setzen --- */
     setAdminYearLabel(yearLabel);
-    const fld = document.getElementById('yearLabelInput');
-    if (fld) fld.value = yearLabel ?? '';
 
     /* --- Zeitplan setzen --- */
     const schedule = {
@@ -1633,12 +1621,9 @@ async function exportTournamentFile() {
       brk:      schedLocal?.brk      ?? meta?.schedule?.brk      ?? null
     };
 
-    const fld = document.getElementById('yearLabelInput');
-    const labelFromUI = (fld?.value || '').trim() || null;
-
     const payload = {
       meta: {
-        yearLabel: labelFromUI ?? YEAR_LABEL ?? meta?.yearLabel ?? null,
+        yearLabel: meta?.yearLabel ?? YEAR_LABEL ?? null,
         schedule
       },
       teams: (teams || []).map(t => ({
@@ -1701,8 +1686,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     const m = await apiMetaGet();
     setAdminYearLabel(m?.yearLabel ?? null);
 
-    const fld = document.getElementById('yearLabelInput');
-    if (fld) fld.value = (m?.yearLabel ?? '');
 
     const local = loadSchedule();
     const s = m?.schedule;

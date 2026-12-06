@@ -34,6 +34,7 @@ funktioniert aber auch auf Tablets und Laptops.
 
   <!-- Viewer Styles -->
   <link rel="stylesheet" href="/3v3/css/viewer.css">
+  <link rel="stylesheet" href="/viewer-tiles.css">
 </head>
 
 <body class="view-tiles">
@@ -51,10 +52,10 @@ funktioniert aber auch auf Tablets und Laptops.
       <img id="clubLogo" class="clubLogo" alt="Vereinslogo" />
 
       <div>
-        <h1>3. Königsbrunner Mini‑Fußball Hallenmasters</h1>
+        <h1 id="viewerTitle">3. Königsbrunner Mini‑Fußball Hallenmasters</h1>
 
         <div class="meta">
-          <span>21./22.02.2026</span>
+          <span id="viewerDate">21./22.02.2026</span>
           <span class="pill" style="margin-left:.5rem;">Modus: 3v3</span>
 
           <!-- Wird dynamisch aktualisiert -->
@@ -100,6 +101,7 @@ funktioniert aber auch auf Tablets und Laptops.
         <button id="btnViewHall"  class="btn"            type="button">Hallenlayout</button>
         <button id="btnViewTeams" class="btn"            type="button">Teams</button>
         <button id="btnViewRules" class="btn"            type="button">Regelübersicht</button>
+        <button id="btnViewStatistics" class="btn"       type="button">Statistik</button>
       </div>
     </header>
 
@@ -205,6 +207,11 @@ funktioniert aber auch auf Tablets und Laptops.
       Sieger bitte immer melden.
     </div>
 
+    <div id="statisticsView" class="statisticsWrap">
+      <div id="statisticsList" class="statisticsList"></div>
+      <div id="statisticsMessage" class="emptyMsg" role="status"></div>
+    </div>
+
     <!-- ---------------------------------------------------------------------
          WERBE-/INFOBOX
     --------------------------------------------------------------------- -->
@@ -229,7 +236,7 @@ funktioniert aber auch auf Tablets und Laptops.
             <li>JG 2015/16: Sonntag</li>
           </ul>
           <br>
-          Voranmeldungen: <b>finke.markus@gmx.de</b>
+          Voranmeldungen: <b>turnier@tsv-koenigsbrunn-fussball.de</b>
         </div>
 
       </div>
@@ -244,12 +251,14 @@ funktioniert aber auch auf Tablets und Laptops.
 <script src="/socket.io/socket.io.js"></script>
 
 <!-- Viewer-Logik (Daten laden, Live-Updates, UI-Umschaltung) -->
+<script src="/viewer-logos.js"></script>
+<script src="/viewer-header.js"></script>
 <script src="/3v3/js/viewer.js"></script>
 
 <!-- Footer -->
 <footer class="viewerFooter">
   <div class="footerInner">
-    © 2026 – Kontakt: Markus Finke, <a href="mailto:finke.markus@gmx.de">finke.markus@gmx.de</a>
+    © 2026 – Kontakt: Markus Finke, <a href="mailto:turnier@tsv-koenigsbrunn-fussball.de">turnier@tsv-koenigsbrunn-fussball.de</a>
   </div>
 </footer>
 

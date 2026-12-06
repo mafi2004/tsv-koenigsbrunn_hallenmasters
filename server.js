@@ -143,9 +143,9 @@ const resultsRouter     = require('./routes/results')(io3);
 const funinoRouter      = require('./routes/funino')(io3);
 const scheduleRouter    = require('./routes/schedule')(io3);
 const reseedRouter      = require('./routes/reseedGroups')(db, io3);
-const adminOpsRouter    = require('./routes/adminOps')(io3);
+const adminOpsRouter    = require('./routes/adminOps')(io3, io5);
 const historyRouter     = require('./routes/history')(io3);
-const metaRouter        = require('./routes/meta')(io3);
+const metaRouter        = require('./routes/meta')(io3, io5);
 const qrRouter          = require('./routes/qr');
 
 // -----------------------------------------------------------------------------

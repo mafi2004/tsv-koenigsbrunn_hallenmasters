@@ -17,6 +17,10 @@ function open(htmlPath, scriptPath, extra = '') {
       ? [{ id: 1, name, wins: 0, field: 1 }]
       : { festival: {} }
   });
+  if (scriptPath.join('/') === '5v5/minis5_viewer.js') {
+    dom.window.eval(fs.readFileSync(path.join(publicDir, 'viewer-logos.js'), 'utf8'));
+    dom.window.eval(fs.readFileSync(path.join(publicDir, 'viewer-header.js'), 'utf8'));
+  }
   dom.window.eval(script + extra);
   return dom;
 }
@@ -83,7 +87,10 @@ test('5v5-Admin und Viewer zeigen Teamnamen als Text', () => {
     viewer.window.renderTable(matches);
     expectTextOnly(admin.window.document.querySelector('#matchesTable tbody'));
     expectTextOnly(viewer.window.document.querySelector('#matchesTable tbody'));
-    expectTextOnly(viewer.window.document.querySelector('#tilesContainer'));
+    const tiles = viewer.window.document.querySelector('#tilesContainer');
+    expect(tiles.textContent).toContain(name);
+    expect(tiles.querySelector('img[onerror]')).toBeNull();
+    expect([...tiles.querySelectorAll('img')].every(image => image.className === 'teamLogo')).toBe(true);
   } finally {
     admin.window.close();
     viewer.window.close();
