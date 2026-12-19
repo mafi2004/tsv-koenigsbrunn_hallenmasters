@@ -148,7 +148,99 @@ test('Startseite sichert alle Daten und spielt sie nach einem Datenverlust wiede
   }
 });
 
+test('5v5-Turniertabellen zeigen Vereinslogos vor den Teamnamen', async ({ page }) => {
+  await page.route('**/api/minis5/tournament', route => route.fulfill({
+    json: {
+      updatedAt: '2027-02-14T12:30:00Z',
+      tournament: {
+        name: 'Testturnier', matches: [], teams: [],
+        standings: [{
+          groupName: 'A',
+          rows: [
+            { rank: 1, name: 'Verein II', played: 1, goals: '2:0', difference: 2, points: 3 },
+            { rank: 2, name: 'Ohne Logo', played: 1, goals: '0:2', difference: -2, points: 0 }
+          ]
+        }]
+      }
+    }
+  }));
+  await page.route('**/logos/**', route => {
+    if (new URL(route.request().url()).pathname !== '/logos/verein.png') {
+      return route.fulfill({ status: 404 });
+    }
+    return route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle cx="10" cy="10" r="5" fill="red"/></svg>'
+    });
+  });
+  await page.goto('/5v5/viewer.html?mode=tournament');
+  await page.locator('#standingsNav').click();
+  const teams = page.locator('#standingsContainer tbody tr td:nth-child(2)');
+  await expect(teams).toHaveCount(2);
+  await expect(teams.nth(0)).toHaveText('Verein II');
+  const logo = teams.nth(0).locator('img');
+  await expect(logo).toBeVisible();
+  await expect(logo).toHaveAttribute('src', '/logos/verein.png');
+  await expect(logo).toHaveClass(/hasTransparency/);
+  await expect(teams.nth(1)).toHaveText('Ohne Logo');
+  await expect(teams.nth(1).locator('img')).toBeHidden();
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const dimensions = await logo.evaluate(image => ({
+      width: image.getBoundingClientRect().width,
+      height: image.getBoundingClientRect().height,
+      background: getComputedStyle(image).backgroundImage
+    }));
+    expect(dimensions.width).toBe(28);
+    expect(dimensions.height).toBe(28);
+    expect(dimensions.background).toContain('radial-gradient(circle');
+    expect(await teams.nth(1).locator('.teamLogoSlot').evaluate(slot => slot.getBoundingClientRect().width)).toBe(0);
+  }
+});
+
 for (const mode of ['3v3', '5v5']) {
+  test(`${mode}: nur transparente Logos erhalten einen weißen Kreis`, async ({ page }) => {
+    const game = {
+      id: 1, groupName: 'A', round: 1, field: 1, plannedStart: '09:00',
+      teamA: mode === '3v3' ? 'Transparent' : 1,
+      teamB: mode === '3v3' ? 'Deckend' : 2,
+      teamA_id: 1, teamB_id: 2, teamA_name: 'Transparent',
+      teamB_name: 'Deckend', winner: null
+    };
+    const api = mode === '3v3' ? '/api/matches' : '/api/minis5/matches';
+    await page.route(`**${api}`, route => route.fulfill({ json: [game] }));
+    await page.route('**/logos/**', route => {
+      const pathname = new URL(route.request().url()).pathname;
+      if (pathname.startsWith('/logos/fehlt.')) return route.fulfill({ status: 404 });
+      const transparent = pathname === '/logos/transparent.png';
+      const svg = transparent
+        ? '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle cx="10" cy="10" r="5" fill="red"/></svg>'
+        : '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20" fill="red"/></svg>';
+      return route.fulfill({ contentType: 'image/svg+xml', body: svg });
+    });
+    await page.goto(mode === '3v3' ? '/3v3/viewer' : '/5v5/viewer.html');
+    const logos = page.locator('.tileMain .teamLogo');
+    await expect(logos).toHaveCount(2);
+    await expect(logos.nth(0)).toHaveClass(/hasTransparency/);
+    await expect.poll(() => logos.nth(1).evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+    await expect(logos.nth(1)).toHaveJSProperty('complete', true);
+    await expect(logos.nth(1)).not.toHaveClass(/hasTransparency/);
+    const background = await logos.nth(0).evaluate(image => getComputedStyle(image).backgroundImage);
+    expect(background).toContain('radial-gradient(circle');
+    expect(background).toContain('rgb(255, 255, 255)');
+    expect(await logos.nth(1).evaluate(image => getComputedStyle(image).backgroundImage)).toBe('none');
+
+    await page.evaluate(() => {
+      const slot = document.createElement('div');
+      slot.className = 'teamLogoSlot';
+      slot.appendChild(createTeamLogo('Fehlt'));
+      document.body.appendChild(slot);
+    });
+    const missing = page.locator('.teamLogoSlot > .teamLogo[hidden]');
+    await expect(missing).toHaveCount(1);
+    await expect(missing).toBeHidden();
+  });
+
   test(`${mode}: vorhandene Stätzlinger und Gersthofer Logos werden geladen`, async ({ page }) => {
     const game = {
       id: 1, groupName: 'A', round: 1, field: 1, plannedStart: '09:00',

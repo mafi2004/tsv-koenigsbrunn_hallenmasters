@@ -2,6 +2,7 @@
 
 // Basis‑URL für alle API‑Requests des 5v5‑Viewers
 const API_BASE = window.location.origin + '/api/minis5';
+const TOURNAMENT_MODE = new URLSearchParams(window.location.search).get('mode') === 'tournament';
 
 // Verbindungstatus‑Element (oben rechts)
 const connState = document.getElementById("connState");
@@ -62,7 +63,17 @@ function groupClass(g) {
   const x = String(g || '').trim().toUpperCase();
   if (x === 'A') return 'grpA';
   if (x === 'B') return 'grpB';
+  if (TOURNAMENT_MODE && x === 'C') return 'grpC';
+  if (TOURNAMENT_MODE && x === 'D') return 'grpD';
   return '';
+}
+
+function currentMatches(matches) {
+  if (!TOURNAMENT_MODE) return matches.filter(m => !m.winner).slice(0, 2);
+  const active = matches.filter(m => m.active);
+  if (active.length) return active;
+  const next = matches.find(m => !m.complete);
+  return next ? matches.filter(m => !m.complete && m.dateAndTime === next.dateAndTime) : [];
 }
 
 /* ============================================================================
@@ -113,7 +124,7 @@ function renderTiles(matches) {
   // Spiele nach Startzeit gruppieren
   const rowsByTime = new Map();
   matches.forEach(m => {
-    const t = m.plannedStart || '–';
+    const t = TOURNAMENT_MODE ? m.dateAndTime.slice(0, 16) : (m.plannedStart || '–');
     if (!rowsByTime.has(t)) rowsByTime.set(t, []);
     rowsByTime.get(t).push(m);
   });
@@ -121,7 +132,7 @@ function renderTiles(matches) {
   const times = Array.from(rowsByTime.keys());
 
   // Die nächsten 2 Spiele hervorheben
-  const upcoming = matches.filter(m => !m.winner).slice(0, 2);
+  const upcoming = currentMatches(matches);
   const upcomingIds = upcoming.map(m => m.id);
 
   // Für jede Zeitreihe eine Zeile rendern
@@ -132,7 +143,7 @@ function renderTiles(matches) {
     // Zeitspalte
     const timeCol = document.createElement('div');
     timeCol.className = 'timeCol';
-    timeCol.textContent = time;
+    timeCol.textContent = TOURNAMENT_MODE ? time.slice(11, 16) : time;
     rowEl.appendChild(timeCol);
 
     // Grid für 2 Felder
@@ -170,9 +181,9 @@ function renderTiles(matches) {
         details.className = 'matchDetails';
         const group = document.createElement('span');
         group.className = 'pill ' + cls;
-        group.textContent = 'Gruppe ' + m.groupName;
+        group.textContent = TOURNAMENT_MODE ? m.phase : 'Gruppe ' + m.groupName;
         const round = document.createElement('span');
-        round.textContent = 'Runde ' + (m.round != null ? m.round : '–');
+        round.textContent = TOURNAMENT_MODE && m.round == null ? '' : 'Runde ' + (m.round != null ? m.round : '–');
         const field = document.createElement('span');
         field.textContent = 'Feld ' + m.field;
         details.append(group, round, field);
@@ -203,6 +214,11 @@ function renderTiles(matches) {
         names.className = 'matchNames';
         names.append(teamAName, teamBName);
         main.append(top, names);
+        if (TOURNAMENT_MODE && m.scoreA != null && m.scoreB != null) {
+          const result = document.createElement('div');
+          result.textContent = `${m.scoreA} : ${m.scoreB}`;
+          main.appendChild(result);
+        }
 
         if (m.winner === "A") {
           teamAName.classList.add("winner");
@@ -237,7 +253,7 @@ function renderTable(matches) {
   const tbody = document.querySelector('#matchesTable tbody');
   tbody.innerHTML = '';
 
-  const upcoming = matches.filter(m => !m.winner).slice(0, 2);
+  const upcoming = currentMatches(matches);
   const upcomingIds = upcoming.map(m => m.id);
 
   matches.forEach(m => {
@@ -254,13 +270,14 @@ function renderTable(matches) {
     const group = document.createElement('td');
     const badge = document.createElement('span');
     badge.className = 'pill ' + cls;
-    badge.textContent = m.groupName;
+    badge.textContent = TOURNAMENT_MODE ? m.phase : m.groupName;
     group.appendChild(badge);
     const teamA = cell(m.teamA_name || m.teamA || '');
     const teamB = cell(m.teamB_name || m.teamB || '');
     if (m.winner === 'A') addTrophy(teamA);
     if (m.winner === 'B') addTrophy(teamB);
-    tr.append(cell(m.id), group, cell(m.plannedStart || '–'), cell(m.field), teamA, teamB);
+    tr.append(cell(TOURNAMENT_MODE ? m.number : m.id), group, cell(m.plannedStart || '–'), cell(m.field), teamA, teamB);
+    if (TOURNAMENT_MODE) tr.appendChild(cell(m.scoreA != null && m.scoreB != null ? `${m.scoreA} : ${m.scoreB}` : '–'));
     
     if (upcomingIds.includes(m.id)) {
       tr.classList.add("currentMatch");
@@ -281,7 +298,9 @@ function renderTeams(teams) {
   grid.innerHTML = '';
 
   // Feste Gruppenreihenfolge
-  const groups = ['A', 'B'];
+  const groups = TOURNAMENT_MODE
+    ? [...new Set(teams.map(team => team.groupName))]
+    : ['A', 'B'];
 
   groups.forEach(g => {
     // Karte für Gruppe A/B
@@ -359,7 +378,7 @@ function updateHallenlayout(matches) {
   if (!matches || matches.length === 0) return;
 
   // Die nächsten 2 Spiele ohne Sieger
-  const current = matches.filter(m => !m.winner).slice(0, 2);
+  const current = currentMatches(matches);
 
   current.forEach(m => {
     let fieldNo = m.field;
@@ -383,13 +402,13 @@ function updateHallenlayout(matches) {
     // Team A anzeigen
     if (elA) {
       elA.textContent = m.teamA_name || '';
-      if (m.groupName) elA.classList.add(`group-${m.groupName.toUpperCase()}`);
+      if (m.groupName && /^[a-z0-9_-]+$/i.test(m.groupName)) elA.classList.add(`group-${m.groupName.toUpperCase()}`);
     }
 
     // Team B anzeigen
     if (elB) {
       elB.textContent = m.teamB_name || '';
-      if (m.groupName) elB.classList.add(`group-${m.groupName.toUpperCase()}`);
+      if (m.groupName && /^[a-z0-9_-]+$/i.test(m.groupName)) elB.classList.add(`group-${m.groupName.toUpperCase()}`);
     }
   });
 }
@@ -420,8 +439,12 @@ function initSocket() {
   s.on('matches:updated', reload);
   s.on('winner:updated', reload);
   s.on('teams:updated', reload);
+  s.on('tournament:updated', reload);
   s.on('event-settings:updated', applyViewerHeader);
-  s.on('recovery:done', loadViewerHeader);
+  s.on('recovery:done', () => {
+    loadViewerHeader();
+    if (TOURNAMENT_MODE) refreshAll();
+  });
 
   // Reset-Befehle
   s.on("reset-5v5", () => { location.reload(); });
@@ -500,8 +523,28 @@ document.addEventListener("DOMContentLoaded", initAdTile);
 async function refreshAll() {
   try {
     // Daten vom Server holen
-    const matches = await safeFetch('/matches');
-    const teams   = await safeFetch('/teams');
+    let matches;
+    let teams;
+    if (TOURNAMENT_MODE) {
+      const data = await safeFetch('/tournament');
+      const status = document.getElementById('tournamentStatus');
+      if (!data.tournament) {
+        status.textContent = 'Noch kein Turnier abgerufen. Bitte die Turnierleitung informieren.';
+        renderTiles([]);
+        renderTable([]);
+        renderTeams([]);
+        updateHallenlayout([]);
+        renderStandings([]);
+        return;
+      }
+      status.textContent = `Turnier: ${data.tournament.name} · Stand: ${new Date(data.updatedAt).toLocaleString('de-DE')} · Aktualisierung durch die Turnierleitung`;
+      matches = data.tournament.matches;
+      teams = data.tournament.teams;
+      renderStandings(data.tournament.standings);
+    } else {
+      matches = await safeFetch('/matches');
+      teams = await safeFetch('/teams');
+    }
 
     // Alle Views aktualisieren
     renderTiles(matches);
@@ -513,7 +556,59 @@ async function refreshAll() {
     // Fehleranzeige in der Tiles-Ansicht
     const cont = document.getElementById('tilesContainer');
     cont.textContent = 'Fehler beim Laden: ' + e.message;
+    if (TOURNAMENT_MODE) document.getElementById('tournamentStatus').textContent =
+      'Turnierdaten konnten nicht geladen werden: ' + e.message;
   }
+}
+
+function renderStandings(standings) {
+  const container = document.getElementById('standingsContainer');
+  container.replaceChildren();
+  standings.forEach(group => {
+    const heading = document.createElement('h3');
+    heading.textContent = `Gruppe ${group.groupName}`;
+    const table = document.createElement('table');
+    const header = document.createElement('tr');
+    ['Platz', 'Team', 'Spiele', 'Tore', 'Differenz', 'Punkte'].forEach(label => {
+      const th = document.createElement('th');
+      th.textContent = label;
+      header.appendChild(th);
+    });
+    const thead = document.createElement('thead');
+    thead.appendChild(header);
+    table.appendChild(thead);
+    const body = document.createElement('tbody');
+    group.rows.forEach(row => {
+      const tr = document.createElement('tr');
+      [row.rank, row.name, row.played, row.goals, row.difference, row.points].forEach((value, index) => {
+        const td = document.createElement('td');
+        if (index === 1) {
+          const team = document.createElement('span');
+          team.className = 'standingsTeam';
+          const logo = createTeamLogo(row.name);
+          if (logo) {
+            const slot = document.createElement('span');
+            slot.className = 'teamLogoSlot';
+            slot.appendChild(logo);
+            team.appendChild(slot);
+          }
+          const name = document.createElement('span');
+          name.textContent = value == null ? '–' : value;
+          team.appendChild(name);
+          td.appendChild(team);
+        } else {
+          td.textContent = value == null ? '–' : value;
+        }
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+    table.appendChild(body);
+    const wrap = document.createElement('div');
+    wrap.className = 'tableWrap';
+    wrap.appendChild(table);
+    container.append(heading, wrap);
+  });
 }
 
 
@@ -527,6 +622,13 @@ async function refreshAll() {
 ============================================================================ */
 document.addEventListener('DOMContentLoaded', () => {
 
+  if (TOURNAMENT_MODE) {
+    document.getElementById('viewerMode').textContent = 'Modus: 5v5 Turnier';
+    document.getElementById('tournamentStatus').hidden = false;
+    document.getElementById('standingsNav').hidden = false;
+    document.getElementById('scoreHeading').hidden = false;
+    document.querySelector('[data-page="rules"]').hidden = true;
+  }
   loadViewerHeader();
   initSocket();   // Live-Updates aktivieren
   initNav();      // Navigation (Tabs)

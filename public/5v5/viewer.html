@@ -39,7 +39,7 @@
             <h1 id="viewerTitle">3. Königsbrunner Mini‑Fußball Hallenmasters</h1>
             <div class="meta">
               <span id="viewerDate">21./22.02.2026</span>
-              <span class="pill" style="margin-left:.5rem;">Modus: 5v5</span>
+              <span class="pill" id="viewerMode" style="margin-left:.5rem;">Modus: 5v5</span>
             </div>
           </div>
         </div>
@@ -83,6 +83,7 @@
       <button class="navBtn navBtn-active" data-page="tiles">Spielfeldbelegung</button>
       <button class="navBtn" data-page="list">Spielplan</button>
       <button class="navBtn" data-page="teams">Teams</button>
+      <button class="navBtn" data-page="standings" id="standingsNav" hidden>Tabellen</button>
       <button class="navBtn" data-page="hall">Hallenlayout</button>
       <button class="navBtn" data-page="rules">Regelübersicht</button>
     </nav>
@@ -93,6 +94,7 @@
        MAIN – Seitencontainer für alle Views
   ========================================================================== -->
   <main>
+    <p id="tournamentStatus" role="status" hidden></p>
 
     <!-- ==========================================================
          PAGE: TILES – Kachelansicht / Spielfeldbelegung
@@ -119,12 +121,18 @@
               <th>Feld</th>
               <th>Team A</th>
               <th>Team B</th>
+              <th id="scoreHeading" hidden>Ergebnis</th>
             </tr>
           </thead>
           <!-- Zeilen werden per JS aus /api/matches gefüllt -->
           <tbody></tbody>
         </table>
       </div>
+    </section>
+
+    <section id="page-standings" class="page">
+      <header><h2>Gruppentabellen</h2></header>
+      <div id="standingsContainer"></div>
     </section>
 
     <!-- ==========================================================

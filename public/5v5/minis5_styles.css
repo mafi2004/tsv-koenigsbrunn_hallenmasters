@@ -19,6 +19,14 @@
   --grpB-bg: #2b0c0c;
   --grpB-fg: #fecaca;
   --grpB-br: #7f1d1d;
+
+  --grpC-bg: #052e1b;
+  --grpC-fg: #86efac;
+  --grpC-br: #166534;
+
+  --grpD-bg: #1f2937;
+  --grpD-fg: #fde68a;
+  --grpD-br: #f59e0b;
 }
 
 /* ============================================================================
@@ -200,6 +208,21 @@ th {
   color: #cbd5e1;
 }
 
+#page-standings .standingsTeam {
+  display: flex;
+  align-items: center;
+}
+
+#page-standings .teamLogoSlot {
+  flex-shrink: 0;
+}
+
+#page-standings .teamLogoSlot .teamLogo {
+  width: 28px;
+  height: 28px;
+  margin-right: .5rem;
+}
+
 /* ============================================================================
    TEAMS GRID – Kartenlayout für Teamübersicht
 ============================================================================ */
@@ -264,8 +287,22 @@ th {
   border-color: var(--grpB-br) !important;
 }
 
+.grpC {
+  background: var(--grpC-bg) !important;
+  color: var(--grpC-fg) !important;
+  border-color: var(--grpC-br) !important;
+}
+
+.grpD {
+  background: var(--grpD-bg) !important;
+  color: var(--grpD-fg) !important;
+  border-color: var(--grpD-br) !important;
+}
+
 .teamDot.grpA { background: var(--grpA-br); }
 .teamDot.grpB { background: var(--grpB-br); }
+.teamDot.grpC { background: var(--grpC-br) !important; }
+.teamDot.grpD { background: var(--grpD-br) !important; }
 
 /* ============================================================================
    TILES VIEW – 5v5 hat 2 Felder → 2-Spalten-Grid
@@ -356,6 +393,15 @@ th {
 .group-B { 
   background: var(--grpB-fg) !important;
   border-color: var(--grpB-br) !important;
+}
+
+.group-C {
+  background: var(--grpC-br) !important;
+}
+
+.group-D {
+  background: var(--grpD-br) !important;
+  color: #111827;
 }
 
 /* Feldpositionen */

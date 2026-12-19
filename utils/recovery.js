@@ -73,7 +73,8 @@ async function readSnapshotData(db) {
     group_state: await readAll(`SELECT * FROM group_state ORDER BY groupName ASC`),
     match_history: await readAll(`SELECT * FROM match_history ORDER BY id ASC`),
     tournament_meta: await readAll(`SELECT * FROM tournament_meta ORDER BY id ASC`),
-    festival_meta: await readAll(`SELECT * FROM festival_meta ORDER BY mode ASC`)
+    festival_meta: await readAll(`SELECT * FROM festival_meta ORDER BY mode ASC`),
+    minis5_tournament: await readAll(`SELECT * FROM minis5_tournament ORDER BY id ASC`)
   };
 }
 
@@ -142,7 +143,8 @@ async function restoreSnapshotData(db, data) {
     group_state: ['groupName', 'lastRound'],
     match_history: ['id', 'batchId', 'groupName', 'round', 'field', 'teamA', 'teamB', 'scoreA', 'scoreB', 'winner', 'plannedStart', 'originalMatchId', 'mode', 'archivedAt'],
     tournament_meta: ['id', 'yearLabel', 'timeHHMM', 'dur', 'brk', 'updatedAt', 'viewerTitle', 'viewerDate'],
-    festival_meta: ['mode', 'settings', 'updatedAt']
+    festival_meta: ['mode', 'settings', 'updatedAt'],
+    minis5_tournament: ['id', 'tournamentId', 'data', 'updatedAt']
   };
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     throw invalidSnapshot('Ungültiger Snapshot');

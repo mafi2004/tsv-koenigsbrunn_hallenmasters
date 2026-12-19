@@ -133,6 +133,7 @@
   <nav class="viewerNav">
     <button class="navBtn navBtn-active" data-page="teams">Teams</button>
     <button class="navBtn" data-page="matches">Spielplan</button>
+    <button class="navBtn" data-page="tournament">Turniermodus</button>
   </nav>
 
 </header>
@@ -255,6 +256,20 @@
 
   </section>
 
+  <section id="page-tournament" class="page">
+    <header><h2>5v5-Turniermodus</h2></header>
+    <div class="card">
+      <p>Der Spielplan und die Ergebnisse werden bei MeinTurnierplan gepflegt.
+        Die Anzeige wird nur nach einem manuellen Abruf aktualisiert.</p>
+      <form id="tournamentForm" class="row">
+        <label for="tournamentId">Öffentliche Turnier-ID</label>
+        <input id="tournamentId" class="input" value="1pcx1e469w" maxlength="64" required>
+        <button id="tournamentRefresh" class="btn btn-primary" type="submit">Turnier aktualisieren</button>
+      </form>
+      <p id="tournamentStatus" role="status" aria-live="polite">Noch kein Turnier abgerufen.</p>
+      <a class="viewerLink" href="/5v5/viewer.html?mode=tournament" target="_blank" rel="noopener">Turnier-Viewer öffnen</a>
+    </div>
+  </section>
 </main>
 
 <!-- ============================================================================

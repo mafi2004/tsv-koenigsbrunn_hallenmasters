@@ -26,6 +26,10 @@
   object-fit: contain;
 }
 
+.teamLogoSlot .teamLogo.hasTransparency {
+  background: radial-gradient(circle closest-side, #fff 99%, transparent 100%);
+}
+
 .teamLogoSlot .teamLogo[hidden] {
   display: none;
 }

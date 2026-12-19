@@ -136,14 +136,16 @@ Der lokale Entwicklungsserver unter `127.0.0.1` ist nur auf demselben Rechner
 erreichbar. Ein QR-Code mit dieser Adresse funktioniert auf einem anderen
 Gerät nicht.
 
-Die Spielfeldkacheln zeigen Vereinslogos aus `public/logos` an. Lege weitere
-Logos dort als PNG-, SVG-, JPG- oder JPEG-Dateien ab: Der Dateiname entspricht
-dem Vereinsnamen in Kleinbuchstaben, mit Unterstrichen statt Leerzeichen oder
-Satzzeichen.
+Die Spielfeldkacheln und die Gruppentabellen des 5v5-Turniers zeigen
+Vereinslogos aus `public/logos` an. Lege weitere Logos dort als PNG-, SVG-,
+JPG-, JPEG- oder WebP-Dateien ab: Der Dateiname entspricht dem Vereinsnamen in
+Kleinbuchstaben, mit Unterstrichen statt Leerzeichen oder Satzzeichen.
 Beispiel: `tsv_königsbrunn.png` für `TSV Königsbrunn`. Teams mit einer
 nachgestellten Nummer, etwa `TSV Königsbrunn 1` und `TSV Königsbrunn 2`,
 verwenden dasselbe Vereinslogo, sofern keine Datei für den vollständigen
 Teamnamen vorhanden ist. Fehlt ein Logo, wird nur der Teamname angezeigt.
+Logos mit transparenten Bereichen erhalten in den Viewern automatisch einen
+weißen Kreis im Hintergrund. Die Logodateien bleiben unverändert.
 Für ein Deployment müssen die Logodateien ebenfalls bereitgestellt werden.
 
 Die QR-Codes auf den Festival-Viewern enthalten derzeit fest hinterlegte
