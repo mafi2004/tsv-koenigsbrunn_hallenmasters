@@ -587,6 +587,42 @@ function wireScheduleUI() {
   });
 }
 
+function wireTournamentUI() {
+  const form = document.getElementById('tournamentForm');
+  if (!form) return;
+  const input = document.getElementById('tournamentId');
+  const status = document.getElementById('tournamentStatus');
+  const button = document.getElementById('tournamentRefresh');
+  const showData = data => {
+    if (!data.tournament) {
+      status.textContent = 'Noch kein Turnier abgerufen.';
+      return;
+    }
+    input.value = data.tournamentId;
+    status.textContent = `${data.tournament.name} – zuletzt abgerufen: ${new Date(data.updatedAt).toLocaleString('de-DE')}`;
+  };
+  safeFetch('/tournament').then(showData).catch(error => {
+    status.textContent = 'Turnierstatus konnte nicht geladen werden: ' + error.message;
+  });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    button.disabled = true;
+    status.textContent = 'Turnier wird abgerufen …';
+    try {
+      const data = await safeFetch('/tournament/refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tournamentId: input.value.trim() })
+      });
+      showData(data);
+    } catch (error) {
+      status.textContent = 'Aktualisierung fehlgeschlagen. Der letzte Stand bleibt erhalten. ' + error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 
 /* ============================================================================
    SOCKET.IO – Live-Updates für Admin
@@ -722,7 +758,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   /* --- Grundfunktionen aktivieren --- */
   initNav();          // Tabs
+  if (window.location.hash === '#tournament') {
+    document.querySelector('[data-page="tournament"]').click();
+  }
   wireScheduleUI();   // Zeitplan-Generator
+  wireTournamentUI();
   initSocket();       // Live-Updates
   applyQRBaseToUI();  // QR-Code + Viewer-Link
 

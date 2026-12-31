@@ -101,6 +101,12 @@ async function initialize() {
   await run(`CREATE TABLE IF NOT EXISTS admin_snapshots (
     id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, path TEXT NOT NULL
   )`);
+  await run(`CREATE TABLE IF NOT EXISTS minis5_tournament (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    tournamentId TEXT NOT NULL,
+    data TEXT NOT NULL,
+    updatedAt TEXT NOT NULL
+  )`);
   await run(`CREATE TABLE IF NOT EXISTS tournament_meta (
     id INTEGER PRIMARY KEY CHECK (id = 1), yearLabel TEXT, timeHHMM TEXT,
     dur INTEGER, brk INTEGER, updatedAt TEXT,

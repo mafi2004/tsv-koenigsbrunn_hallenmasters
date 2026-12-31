@@ -49,6 +49,33 @@ Socket.IO verwendet die Namespaces `/minis3`, `/minis5`, `/festival_g1` und
 `festival:teams:updated` und `festival:meta:updated` für Festivalgruppen.
 Reset-Ereignisse aktualisieren die betroffenen Oberflächen.
 
+## 5v5-Turniermodus
+
+Der Turniermodus ergänzt den bisherigen 5v5-Spielbetrieb. Die Turnierleitung
+pflegt Spielplan und Ergebnisse bei MeinTurnierplan. Im 5v5-Adminbereich unter
+**Turniermodus** ruft sie die Daten zunächst mit der öffentlichen Turnier-ID ab.
+Der separate Turnier-Viewer zeigt Spielplan, Gruppentabellen und Hallenbelegung.
+Aktive Spiele werden bevorzugt angezeigt, sonst die nächsten offenen Spiele.
+
+Der Server speichert die letzte erfolgreiche Momentaufnahme. Solange mindestens
+ein Turnier-Viewer geöffnet ist, löst er für das freigegebene Turnier
+`1pcx1e469w` zentrale automatische Abrufe aus. Zwischen allen Abrufversuchen,
+einschließlich manueller, liegen mindestens 30 Sekunden. Für andere IDs ist
+weiterhin nur ein manueller Abruf möglich. Bei Fehlern bleibt der letzte Stand
+erhalten und der Viewer zeigt eine Warnung. Der Zeitstempel zeigt dessen Alter.
+
+Der Turniermodus unterstützt derzeit zwei Spielfelder mit den Nummern 1 und 2.
+Die Momentaufnahme ist Teil der allgemeinen Sicherung. Der Komplett-Reset
+löscht sie, der 5v5-Reset des bisherigen Modus dagegen nicht. Wie die übrige
+Datenbank geht sie ohne dauerhaften Datenträger beim Neustart verloren.
+MeinTurnierplan hat diese Nutzung für das Turnier `1pcx1e469w` mit einem
+Abrufintervall von 30 Sekunden erlaubt; die interne Schnittstelle kann sich
+ohne Garantie ändern oder abgeschaltet werden.
+Falls der Abruf wegen eines nicht vertrauenswürdigen TLS-Zertifikats fehlschlägt,
+muss die zuständige Administration die Zertifikatskette prüfen. Node.js kann
+zusätzliche vertrauenswürdige Zertifikate über `NODE_EXTRA_CA_CERTS` laden.
+Die Zertifikatsprüfung darf nicht deaktiviert werden.
+
 ## 🔐 Passwortschutz
 
 Der Server verlangt `ADMIN_PASSWORD` als Umgebungsvariable. Admin-Seiten
@@ -177,6 +204,18 @@ Start-Process .\coverage\lcov-report\index.html
 Der Bericht erfasst die von Jest instrumentierten Dateien, nicht die
 Playwright-Abdeckung oder automatisch alle Projektdateien. Ein neuer Lauf
 kann den vorhandenen Bericht unter `coverage/` überschreiben.
+
+### GitHub Actions
+
+Der Workflow `Tests` führt die Jest- und Browser-Tests bei Pushes und Pull
+Requests sowie manuell über `Actions` aus. Die Zusammenfassung jedes Laufs
+zeigt Testzahlen und Jest-Coverage für instrumentierte Dateien. Die
+HTML-Berichte stehen dort 14 Tage lang als Artefakte zum Herunterladen bereit.
+
+Falls der Workflow deaktiviert ist, aktiviere ihn auf GitHub unter `Actions` >
+`Tests` > `Enable workflow`. Anschließend kannst du ihn über `Run workflow`
+manuell starten, sobald die aktualisierte Workflow-Datei auf dem Standardbranch
+liegt. Für automatische Läufe müssen die Änderungen gepusht werden.
 
 `npm start` benötigt `ADMIN_PASSWORD` und verwendet weiterhin standardmäßig
 `./tournament.db` und `logs/`.

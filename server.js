@@ -156,6 +156,7 @@ const qrRouter          = require('./routes/qr');
 // -----------------------------------------------------------------------------
 const minis5TeamsRouter   = require('./routes/minis5/teams')(io5);
 const minis5MatchesRouter = require('./routes/minis5/matches')(io5);
+const minis5TournamentRouter = require('./routes/minis5/tournament')(io5);
 
 // -----------------------------------------------------------------------------
 // Routen importieren (Festival)
@@ -184,6 +185,7 @@ app.use('/api/qr', qrRouter);
 // 5v5
 app.use('/api/minis5/teams', minis5TeamsRouter);
 app.use('/api/minis5/matches', minis5MatchesRouter);
+app.use('/api/minis5/tournament', minis5TournamentRouter);
 
 // Festival g1 (KORREKTES MOUNTING)
 app.use('/api/festival/g1', festivalTeamsRouter(ioF_g1));
@@ -293,6 +295,7 @@ app.post('/admin/reset-all', async (req, res) => {
       DELETE FROM admin_ops;
       DELETE FROM admin_snapshots;
       DELETE FROM festival_meta;
+      DELETE FROM minis5_tournament;
       UPDATE tournament_meta SET 
         yearLabel = NULL,
         timeHHMM = NULL,
