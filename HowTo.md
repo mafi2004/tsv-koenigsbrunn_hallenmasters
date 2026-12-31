@@ -110,6 +110,20 @@ Der Teamimport löscht zunächst die vorhandenen 5v5-Teams und legt sie neu an.
 Importiere daher nicht während eines laufenden Turniers ohne Sicherung und
 Absprache.
 
+#### 5v5-Turniermodus mit MeinTurnierplan
+
+1. Öffne im 5v5-Adminbereich **Turniermodus** und rufe das freigegebene
+   Turnier `1pcx1e469w` einmal mit **Turnier aktualisieren** ab.
+2. Öffne den **Turnier-Viewer**. Solange mindestens ein Turnier-Viewer offen
+   ist, aktualisiert der Server die Daten höchstens alle 30 Sekunden zentral.
+   Manuelle Abrufe müssen denselben Mindestabstand einhalten.
+3. Kontrolliere den angezeigten Stand. Bei einer Warnung bleiben die letzten
+   erfolgreich geladenen Daten sichtbar; informiere die Turnierleitung.
+
+Die Erlaubnis gilt nur für dieses Turnier. Bei anderen Turnier-IDs erfolgt
+keine automatische Aktualisierung. Nach einem Serverneustart ohne dauerhaften
+Speicher muss die Sicherung eingespielt oder das Turnier erneut abgerufen werden.
+
 ### Festival
 
 Die Festivalgruppen 1 und 2 werden getrennt verwaltet.

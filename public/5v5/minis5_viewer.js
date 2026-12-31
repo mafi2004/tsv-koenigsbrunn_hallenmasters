@@ -518,7 +518,7 @@ document.addEventListener("DOMContentLoaded", initAdTile);
        • Initialem Laden
        • Socket-Updates
        • Mirror-Mode-Wechsel
-       • Intervall (alle 20 Sekunden)
+       • Intervall (Turnier: 30 Sekunden, sonst 20 Sekunden)
 ============================================================================ */
 async function refreshAll() {
   try {
@@ -526,9 +526,10 @@ async function refreshAll() {
     let matches;
     let teams;
     if (TOURNAMENT_MODE) {
-      const data = await safeFetch('/tournament');
+      const data = await safeFetch('/tournament?viewer=1');
       const status = document.getElementById('tournamentStatus');
       if (!data.tournament) {
+        delete status.dataset.lastSuccess;
         status.textContent = 'Noch kein Turnier abgerufen. Bitte die Turnierleitung informieren.';
         renderTiles([]);
         renderTable([]);
@@ -537,7 +538,10 @@ async function refreshAll() {
         renderStandings([]);
         return;
       }
-      status.textContent = `Turnier: ${data.tournament.name} · Stand: ${new Date(data.updatedAt).toLocaleString('de-DE')} · Aktualisierung durch die Turnierleitung`;
+      status.dataset.lastSuccess = `Turnier: ${data.tournament.name} · Stand: ${new Date(data.updatedAt).toLocaleString('de-DE')}`;
+      status.textContent = status.dataset.lastSuccess +
+        (data.refreshError ? ` · ${data.refreshError}` :
+          data.tournamentId !== '1pcx1e469w' ? ' · Nur manuelle Aktualisierung' : '');
       matches = data.tournament.matches;
       teams = data.tournament.teams;
       renderStandings(data.tournament.standings);
@@ -553,11 +557,14 @@ async function refreshAll() {
     updateHallenlayout(matches);
 
   } catch (e) {
-    // Fehleranzeige in der Tiles-Ansicht
-    const cont = document.getElementById('tilesContainer');
-    cont.textContent = 'Fehler beim Laden: ' + e.message;
-    if (TOURNAMENT_MODE) document.getElementById('tournamentStatus').textContent =
-      'Turnierdaten konnten nicht geladen werden: ' + e.message;
+    if (TOURNAMENT_MODE) {
+      const status = document.getElementById('tournamentStatus');
+      status.textContent = (status.dataset.lastSuccess ? status.dataset.lastSuccess + ' · ' : '') +
+        'Turnierdaten konnten nicht aktualisiert werden. ' +
+        (status.dataset.lastSuccess ? 'Der letzte angezeigte Stand bleibt erhalten: ' : '') + e.message;
+    } else {
+      document.getElementById('tilesContainer').textContent = 'Fehler beim Laden: ' + e.message;
+    }
   }
 }
 
@@ -634,6 +641,5 @@ document.addEventListener('DOMContentLoaded', () => {
   initNav();      // Navigation (Tabs)
   refreshAll();   // Erstes Laden
 
-  // Alle 20 Sekunden automatisch aktualisieren
-  setInterval(refreshAll, 20000);
+  setInterval(refreshAll, TOURNAMENT_MODE ? 30000 : 20000);
 });

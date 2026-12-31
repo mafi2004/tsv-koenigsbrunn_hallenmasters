@@ -149,7 +149,7 @@ test('Startseite sichert alle Daten und spielt sie nach einem Datenverlust wiede
 });
 
 test('5v5-Turniertabellen zeigen Vereinslogos vor den Teamnamen', async ({ page }) => {
-  await page.route('**/api/minis5/tournament', route => route.fulfill({
+  await page.route('**/api/minis5/tournament?viewer=1', route => route.fulfill({
     json: {
       updatedAt: '2027-02-14T12:30:00Z',
       tournament: {

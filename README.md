@@ -53,22 +53,24 @@ Reset-Ereignisse aktualisieren die betroffenen Oberflächen.
 
 Der Turniermodus ergänzt den bisherigen 5v5-Spielbetrieb. Die Turnierleitung
 pflegt Spielplan und Ergebnisse bei MeinTurnierplan. Im 5v5-Adminbereich unter
-**Turniermodus** ruft sie die Daten mit der öffentlichen Turnier-ID manuell ab.
+**Turniermodus** ruft sie die Daten zunächst mit der öffentlichen Turnier-ID ab.
 Der separate Turnier-Viewer zeigt Spielplan, Gruppentabellen und Hallenbelegung.
 Aktive Spiele werden bevorzugt angezeigt, sonst die nächsten offenen Spiele.
 
-Der Server speichert die letzte erfolgreiche Momentaufnahme. Viewer laden
-ausschließlich diese Kopie; es gibt keine automatischen Abrufe beim Anbieter.
-Der angezeigte Zeitstempel zeigt, wie aktuell die Daten sind. Nach jedem
-Ergebnis oder jeder Änderung muss die Turnierleitung erneut aktualisieren.
-Bei einem Fehler bleibt die vorherige Momentaufnahme erhalten.
+Der Server speichert die letzte erfolgreiche Momentaufnahme. Solange mindestens
+ein Turnier-Viewer geöffnet ist, löst er für das freigegebene Turnier
+`1pcx1e469w` zentrale automatische Abrufe aus. Zwischen allen Abrufversuchen,
+einschließlich manueller, liegen mindestens 30 Sekunden. Für andere IDs ist
+weiterhin nur ein manueller Abruf möglich. Bei Fehlern bleibt der letzte Stand
+erhalten und der Viewer zeigt eine Warnung. Der Zeitstempel zeigt dessen Alter.
 
 Der Turniermodus unterstützt derzeit zwei Spielfelder mit den Nummern 1 und 2.
 Die Momentaufnahme ist Teil der allgemeinen Sicherung. Der Komplett-Reset
 löscht sie, der 5v5-Reset des bisherigen Modus dagegen nicht. Wie die übrige
 Datenbank geht sie ohne dauerhaften Datenträger beim Neustart verloren.
-Das zulässige Abrufintervall und die Nutzung der Schnittstelle außerhalb des
-Anbieter-Plugins sind noch mit MeinTurnierplan zu klären.
+MeinTurnierplan hat diese Nutzung für das Turnier `1pcx1e469w` mit einem
+Abrufintervall von 30 Sekunden erlaubt; die interne Schnittstelle kann sich
+ohne Garantie ändern oder abgeschaltet werden.
 Falls der Abruf wegen eines nicht vertrauenswürdigen TLS-Zertifikats fehlschlägt,
 muss die zuständige Administration die Zertifikatskette prüfen. Node.js kann
 zusätzliche vertrauenswürdige Zertifikate über `NODE_EXTRA_CA_CERTS` laden.

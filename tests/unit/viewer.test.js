@@ -228,9 +228,13 @@ test('5v5-Turnier-Viewer zeigt aktive Spiele und beendet Unentschieden korrekt',
     expect(standingsTeam.querySelector('img').alt).toBe('');
     expect(doc.getElementById('tournamentStatus').textContent).toContain('Testturnier');
     expect(dom.window.fetch).toHaveBeenCalledTimes(1);
-    expect(dom.window.fetch.mock.calls[0][0]).toBe('http://localhost/api/minis5/tournament');
+    expect(dom.window.fetch.mock.calls[0][0]).toBe('http://localhost/api/minis5/tournament?viewer=1');
     const times = () => [...doc.querySelectorAll('#tilesContainer .timeCol')].map(node => node.textContent);
     expect(times()).toEqual(['13:30', '14:00']);
+    dom.window.fetch.mockRejectedValueOnce(new Error('Server nicht erreichbar'));
+    await dom.window.refreshAll();
+    expect(times()).toEqual(['13:30', '14:00']);
+    expect(doc.getElementById('tournamentStatus').textContent).toContain('letzte angezeigte Stand');
     dom.window.renderTiles([
       ...tournament.matches,
       { ...tournament.matches[0], id: '4', dateAndTime: '2027-02-15 13:30:00' }
